@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import {
+  collectAuditReferences,
+  describeAuditEntry,
+  parseAuditEntry,
+  type AuditNames,
+} from "./audit-entries";
+
+const names: AuditNames = {
+  products: new Map([[1, "Layer Feed"]]),
+  customers: new Map([[1, "Mama Ade"]]),
+  suppliers: new Map([[1, "Agro Supplies Ltd"]]),
+  categories: new Map([
+    [1, "Feed"],
+    [2, "Drinks"],
+  ]),
+};
+
+const saleEntry = {
+  action: "sale.created",
+  entityId: "1",
+  changes: {
+    items: [{ quantity: 3, productId: 1, stockAfter: 17, stockBefore: 20, unitPriceKobo: 1250000 }],
+    saleDate: "2026-12-02",
+    totalKobo: 3375000,
+    customerId: 1,
+    discountKobo: 375000,
+    subtotalKobo: 3750000,
+    amountDueKobo: 375000,
+    amountPaidKobo: 3000000,
+    discountBasisPoints: 1000,
+  },
+};
+
+describe("describeAuditEntry", () => {
+  it("summarises a sale with names, money and stock movement", () => {
+    const view = describeAuditEntry(parseAuditEntry(saleEntry), names);
+
+    expect(view.activity).toBe("Sale recorded");
+    expect(view.record).toEqual({ label: "SAL-000001" });
+    expect(view.summary).toBe("Mama Ade · 1 product · ₦33,750.00 · ₦3,750.00 on credit");
+    expect(view.details).toContainEqual({ label: "Discount", value: "10% (₦3,750.00)" });
+    expect(view.lines).toEqual(["Layer Feed × 3 at ₦12,500.00. Stock 20 → 17"]);
+  });
+
+  it("summarises a purchase paid in full", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "purchase.created",
+        entityId: "4",
+        changes: {
+          items: [{ quantity: 20, productId: 1, stockAfter: 20, stockBefore: 0 }],
+          totalKobo: 20000000,
+          supplierId: 1,
+          purchaseDate: "2026-12-02",
+          amountDueKobo: 0,
+          amountPaidKobo: 20000000,
+        },
+      }),
+      names,
+    );
+
+    expect(view.record).toEqual({ label: "PUR-000004" });
+    expect(view.summary).toBe("Agro Supplies Ltd · 1 product · ₦200,000.00 · Paid in full");
+    expect(view.lines).toEqual(["Layer Feed × 20. Stock 0 → 20"]);
+  });
+
+  it("shows each edited product field as before and after", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "product.updated",
+        entityId: "1",
+        changes: {
+          salesPriceKobo: { from: 1300000, to: 1250000 },
+          categoryId: { from: null, to: 2 },
+          picture: "removed",
+        },
+      }),
+      names,
+    );
+
+    expect(view.record).toEqual({ label: "Layer Feed", href: "/products/1" });
+    expect(view.summary).toBe("Changed category, selling price and picture");
+    expect(view.details).toEqual([
+      { label: "Category", value: "None → Drinks" },
+      { label: "Selling price", value: "₦13,000.00 → ₦12,500.00" },
+      { label: "Picture", value: "Removed" },
+    ]);
+  });
+
+  it("puts a single product change in the summary with nothing to expand", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "product.updated",
+        entityId: "1",
+        changes: { salesPriceKobo: { from: 1300000, to: 1250000 } },
+      }),
+      names,
+    );
+
+    expect(view.summary).toBe("Selling price: ₦13,000.00 → ₦12,500.00");
+    expect(view.details).toEqual([]);
+  });
+
+  it("reads products created before categories and pictures existed", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "product.created",
+        entityId: "1",
+        changes: { name: "Layer Feed", packageType: "bag", purchasePriceKobo: 1000000, salesPriceKobo: 1250000 },
+      }),
+      names,
+    );
+
+    expect(view.summary).toBe("Bag · cost ₦10,000.00 · selling ₦12,500.00");
+    expect(view.details).toContainEqual({ label: "Category", value: "None" });
+  });
+
+  it("describes a customer edit, including a credit limit being removed", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "customer.updated",
+        entityId: "1",
+        changes: {
+          customerType: { from: "regular", to: "priority" },
+          creditLimitKobo: { from: 50000000, to: null },
+        },
+      }),
+      names,
+    );
+
+    expect(view.activity).toBe("Customer edited");
+    expect(view.record).toEqual({ label: "Mama Ade", href: "/customers/1" });
+    expect(view.summary).toBe("Changed type and credit limit");
+    expect(view.details).toEqual([
+      { label: "Type", value: "Regular → Priority" },
+      { label: "Credit limit", value: "₦500,000.00 → No limit" },
+    ]);
+  });
+
+  it("reads customers added before types and emails existed", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "customer.created",
+        entityId: "7",
+        changes: { name: "Mama Ade", phone: null, address: null },
+      }),
+      { ...names, customers: new Map() },
+    );
+
+    expect(view.record).toEqual({ label: "Mama Ade", href: "/customers/7" });
+    expect(view.summary).toBe("No phone number");
+  });
+
+  it("shows the raw details when an entry has an unexpected shape", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({ action: "sale.created", entityId: "9", changes: { totalKobo: "lots" } }),
+      names,
+    );
+
+    expect(view.activity).toBe("sale.created");
+    expect(view.details).toEqual([{ label: "Raw details", value: '{"totalKobo":"lots"}' }]);
+  });
+});
+
+describe("collectAuditReferences", () => {
+  it("gathers every id a page of entries needs a name for", () => {
+    const references = collectAuditReferences([
+      parseAuditEntry(saleEntry),
+      parseAuditEntry({
+        action: "product.updated",
+        entityId: "5",
+        changes: { categoryId: { from: 1, to: 2 } },
+      }),
+    ]);
+
+    expect(references.productIds).toEqual(new Set([1, 5]));
+    expect(references.customerIds).toEqual(new Set([1]));
+    expect(references.categoryIds).toEqual(new Set([1, 2]));
+    expect(references.supplierIds).toEqual(new Set());
+  });
+});

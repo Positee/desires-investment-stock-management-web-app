@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { formatKobo, parseNairaToKobo, parsePercentToBasisPoints } from "./money";
+
+describe("parseNairaToKobo", () => {
+  it.each([
+    ["1500", 150_000],
+    ["1,500.5", 150_050],
+    ["1,500.05", 150_005],
+    ["0.01", 1],
+    [" 25000 ", 2_500_000],
+    ["0", 0],
+  ])("parses %j to %i kobo", (input, expected) => {
+    expect(parseNairaToKobo(input)).toBe(expected);
+  });
+
+  it.each(["", "abc", "-5", "1.234", "1.2.3", "₦100"])("rejects %j", (input) => {
+    expect(parseNairaToKobo(input)).toBeNull();
+  });
+});
+
+describe("parsePercentToBasisPoints", () => {
+  it.each([
+    ["0", 0],
+    ["2.5", 250],
+    ["12.75", 1275],
+    ["100", 10_000],
+  ])("parses %j to %i basis points", (input, expected) => {
+    expect(parsePercentToBasisPoints(input)).toBe(expected);
+  });
+
+  it.each(["100.01", "150", "-1", "2.555", "five"])("rejects %j", (input) => {
+    expect(parsePercentToBasisPoints(input)).toBeNull();
+  });
+});
+
+describe("formatKobo", () => {
+  it("formats kobo as naira with two decimals", () => {
+    expect(formatKobo(150_050)).toBe("₦1,500.50");
+  });
+});

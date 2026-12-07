@@ -1,0 +1,186 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Pencil, ShoppingCart } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import {
+  amountDueCellClasses,
+  cellClasses,
+  headerCellClasses,
+  numberCellClasses,
+  tableBodyClasses,
+  tableHeadClasses,
+  tableWrapperClasses,
+} from "@/components/ui/table-styles";
+import { formatIsoDate, toBusinessDate } from "@/lib/dates";
+import { formatKobo } from "@/lib/money";
+import { formatSaleNumber } from "@/lib/sales";
+import { getCurrentUser } from "@/lib/session";
+import { CustomerTypeBadge } from "../customer-type-badge";
+import { getCustomer, getRecentCustomerSales } from "../queries";
+
+export const metadata: Metadata = { title: "Customer" };
+
+export const instant = false;
+
+const linkClasses =
+  "rounded-md text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
+
+export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
+  await getCurrentUser();
+  const customerId = Number((await params).id);
+  if (!Number.isSafeInteger(customerId) || customerId < 1) notFound();
+
+  const [customer, recentSales] = await Promise.all([
+    getCustomer(customerId),
+    getRecentCustomerSales(customerId),
+  ]);
+  if (!customer) notFound();
+
+  const isOverLimit = customer.creditLimitKobo !== null && customer.outstandingKobo > customer.creditLimitKobo;
+  const stats = [
+    {
+      label: "Owes",
+      value: formatKobo(customer.outstandingKobo),
+      note:
+        customer.creditLimitKobo === null
+          ? "No credit limit"
+          : `${isOverLimit ? "Over" : "Within"} a ${formatKobo(customer.creditLimitKobo)} limit`,
+      isWarning: isOverLimit,
+    },
+    { label: "Total bought", value: formatKobo(customer.totalBoughtKobo), note: "All completed sales" },
+    { label: "Sales", value: customer.saleCount.toLocaleString("en-NG"), note: "Completed sales" },
+    {
+      label: "Last sale",
+      value: customer.lastSaleDate ? formatIsoDate(customer.lastSaleDate) : "Never",
+      note: customer.lastSaleDate ? "Most recent purchase" : "Hasn't bought yet",
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-8">
+      <Link href="/customers" className={`inline-flex items-center gap-2 self-start text-sm font-medium ${linkClasses}`}>
+        <ArrowLeft className="size-4" aria-hidden />
+        All customers
+      </Link>
+
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col items-start gap-2">
+          <CustomerTypeBadge customerType={customer.customerType} />
+          <h1 className="font-heading text-3xl text-brand-espresso">{customer.name}</h1>
+        </div>
+        <ButtonLink href={`/customers/${customer.id}/edit`} variant="secondary">
+          <Pencil className="size-5" aria-hidden />
+          Edit
+        </ButtonLink>
+      </header>
+
+      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5">
+            <dt className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">{stat.label}</dt>
+            <dd className="mt-2 font-heading text-2xl tabular-nums">{stat.value}</dd>
+            <dd className={`mt-1 text-sm ${stat.isWarning ? "font-medium text-status-warning" : "text-brand-brown"}`}>
+              {stat.note}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-8 lg:grid-cols-[20rem_1fr] lg:items-start">
+        <section
+          aria-labelledby="customer-details-heading"
+          className="flex flex-col gap-5 rounded-3xl border border-brand-espresso/10 bg-surface-white p-6"
+        >
+          <h2 id="customer-details-heading" className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">
+            Details
+          </h2>
+          <dl className="flex flex-col gap-4">
+            <div>
+              <dt className="text-sm text-brand-brown">Phone</dt>
+              <dd className="font-medium">
+                {customer.phone ? (
+                  <a href={`tel:${customer.phone}`} className={linkClasses}>
+                    {customer.phone}
+                  </a>
+                ) : (
+                  "Not given"
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brand-brown">Email</dt>
+              <dd className="font-medium break-words">
+                {customer.email ? (
+                  <a href={`mailto:${customer.email}`} className={linkClasses}>
+                    {customer.email}
+                  </a>
+                ) : (
+                  "Not given"
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brand-brown">Address</dt>
+              <dd className="font-medium">{customer.address ?? "Not given"}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brand-brown">Notes</dt>
+              <dd className="whitespace-pre-line">{customer.notes ?? "No notes yet."}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brand-brown">Added</dt>
+              <dd>
+                {formatIsoDate(toBusinessDate(customer.createdAt))} by {customer.createdBy}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="customer-sales-heading" className="flex min-w-0 flex-col gap-4">
+          <h2 id="customer-sales-heading" className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">
+            Recent sales
+          </h2>
+          {recentSales.length === 0 ? (
+            <EmptyState
+              icon={ShoppingCart}
+              title="No sales yet"
+              description="Sales to this customer will show up here."
+              action={<ButtonLink href="/sales/new">Record a sale</ButtonLink>}
+            />
+          ) : (
+            <div className={tableWrapperClasses}>
+              <table className="w-full min-w-xl text-left text-sm">
+                <thead className={tableHeadClasses}>
+                  <tr>
+                    <th scope="col" className={headerCellClasses}>Sale</th>
+                    <th scope="col" className={headerCellClasses}>Date</th>
+                    <th scope="col" className={`${headerCellClasses} text-right`}>Items</th>
+                    <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
+                    <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
+                    <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
+                  </tr>
+                </thead>
+                <tbody className={tableBodyClasses}>
+                  {recentSales.map((sale) => (
+                    <tr key={sale.id}>
+                      <td className={`${cellClasses} font-medium whitespace-nowrap`}>{formatSaleNumber(sale.id)}</td>
+                      <td className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
+                      <td className={numberCellClasses}>{sale.itemCount}</td>
+                      <td className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
+                      <td className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
+                      <td className={amountDueCellClasses(sale.amountDueKobo)}>
+                        {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,300 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  customType,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { CUSTOMER_TYPES, DEFAULT_CUSTOMER_TYPE } from "../lib/customers";
+import { MAX_PICTURE_BYTES, PACKAGE_TYPES } from "../lib/products";
+import { user } from "./auth-schema";
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+};
+
+const kobo = (name: string) => bigint(name, { mode: "number" }).notNull();
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export const packageTypeEnum = pgEnum("package_type", PACKAGE_TYPES);
+export const customerTypeEnum = pgEnum("customer_type", CUSTOMER_TYPES);
+export const saleStatusEnum = pgEnum("sale_status", ["completed", "voided"]);
+export const purchaseStatusEnum = pgEnum("purchase_status", ["completed", "voided"]);
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    email: text("email"),
+    customerType: customerTypeEnum("customer_type").notNull().default(DEFAULT_CUSTOMER_TYPE),
+    address: text("address"),
+    creditLimitKobo: bigint("credit_limit_kobo", { mode: "number" }),
+    notes: text("notes"),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    check("customers_credit_limit_non_negative", sql`${table.creditLimitKobo} >= 0`),
+  ],
+);
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("categories_name_lower_unique").on(sql`lower(${table.name})`)],
+);
+
+export const products = pgTable(
+  "products",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    description: text("description"),
+    categoryId: integer("category_id").references(() => categories.id),
+    packageType: packageTypeEnum("package_type").notNull(),
+    purchasePriceKobo: kobo("purchase_price_kobo"),
+    salesPriceKobo: kobo("sales_price_kobo"),
+    stockQuantity: integer("stock_quantity").notNull().default(0),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("products_name_lower_unique").on(sql`lower(${table.name})`),
+    index("products_category_id_idx").on(table.categoryId),
+    check("products_stock_quantity_non_negative", sql`${table.stockQuantity} >= 0`),
+    check("products_purchase_price_non_negative", sql`${table.purchasePriceKobo} >= 0`),
+    check("products_sales_price_non_negative", sql`${table.salesPriceKobo} >= 0`),
+  ],
+);
+
+export const productPictures = pgTable(
+  "product_pictures",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    productId: integer("product_id")
+      .notNull()
+      .unique()
+      .references(() => products.id),
+    data: bytea("data").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "product_pictures_data_size",
+      sql`octet_length(${table.data}) between 1 and ${sql.raw(String(MAX_PICTURE_BYTES))}`,
+    ),
+  ],
+);
+
+export const sales = pgTable(
+  "sales",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    saleDate: date("sale_date").notNull(),
+    subtotalKobo: kobo("subtotal_kobo"),
+    discountBasisPoints: integer("discount_basis_points").notNull().default(0),
+    discountKobo: kobo("discount_kobo"),
+    totalKobo: kobo("total_kobo"),
+    amountPaidKobo: kobo("amount_paid_kobo"),
+    amountDueKobo: kobo("amount_due_kobo"),
+    status: saleStatusEnum("status").notNull().default("completed"),
+    idempotencyKey: uuid("idempotency_key").notNull().unique(),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    index("sales_customer_id_idx").on(table.customerId),
+    index("sales_sale_date_idx").on(table.saleDate),
+    check(
+      "sales_discount_basis_points_range",
+      sql`${table.discountBasisPoints} between 0 and 10000`,
+    ),
+    check("sales_subtotal_non_negative", sql`${table.subtotalKobo} >= 0`),
+    check(
+      "sales_discount_within_subtotal",
+      sql`${table.discountKobo} >= 0 and ${table.discountKobo} <= ${table.subtotalKobo}`,
+    ),
+    check(
+      "sales_total_matches",
+      sql`${table.totalKobo} = ${table.subtotalKobo} - ${table.discountKobo}`,
+    ),
+    check(
+      "sales_amount_paid_within_total",
+      sql`${table.amountPaidKobo} >= 0 and ${table.amountPaidKobo} <= ${table.totalKobo}`,
+    ),
+    check(
+      "sales_amount_due_matches",
+      sql`${table.amountDueKobo} = ${table.totalKobo} - ${table.amountPaidKobo}`,
+    ),
+  ],
+);
+
+export const saleItems = pgTable(
+  "sale_items",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    saleId: integer("sale_id")
+      .notNull()
+      .references(() => sales.id),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitPriceKobo: kobo("unit_price_kobo"),
+    unitCostKobo: kobo("unit_cost_kobo"),
+    lineTotalKobo: kobo("line_total_kobo"),
+  },
+  (table) => [
+    unique("sale_items_sale_id_product_id_unique").on(table.saleId, table.productId),
+    index("sale_items_product_id_idx").on(table.productId),
+    check("sale_items_quantity_positive", sql`${table.quantity} > 0`),
+    check(
+      "sale_items_line_total_matches",
+      sql`${table.lineTotalKobo} = ${table.quantity} * ${table.unitPriceKobo}`,
+    ),
+  ],
+);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    changes: jsonb("changes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("audit_logs_entity_idx").on(table.entityType, table.entityId),
+    index("audit_logs_created_at_idx").on(table.createdAt),
+    index("audit_logs_actor_id_created_at_idx").on(table.actorId, table.createdAt),
+  ],
+);
+
+export const suppliers = pgTable("suppliers", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  address: text("address"),
+  createdById: text("created_by_id")
+    .notNull()
+    .references(() => user.id),
+  ...timestamps,
+});
+
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    purchaseDate: date("purchase_date").notNull(),
+    totalKobo: kobo("total_kobo"),
+    amountPaidKobo: kobo("amount_paid_kobo"),
+    amountDueKobo: kobo("amount_due_kobo"),
+    status: purchaseStatusEnum("status").notNull().default("completed"),
+    idempotencyKey: uuid("idempotency_key").notNull().unique(),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    index("purchases_supplier_id_idx").on(table.supplierId),
+    index("purchases_purchase_date_idx").on(table.purchaseDate),
+    check("purchases_total_positive", sql`${table.totalKobo} > 0`),
+    check(
+      "purchases_amount_paid_within_total",
+      sql`${table.amountPaidKobo} >= 0 and ${table.amountPaidKobo} <= ${table.totalKobo}`,
+    ),
+    check(
+      "purchases_amount_due_matches",
+      sql`${table.amountDueKobo} = ${table.totalKobo} - ${table.amountPaidKobo}`,
+    ),
+  ],
+);
+
+export const purchaseItems = pgTable(
+  "purchase_items",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    purchaseId: integer("purchase_id")
+      .notNull()
+      .references(() => purchases.id),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+  },
+  (table) => [
+    unique("purchase_items_purchase_id_product_id_unique").on(table.purchaseId, table.productId),
+    index("purchase_items_product_id_idx").on(table.productId),
+    check("purchase_items_quantity_positive", sql`${table.quantity} > 0`),
+  ],
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    text: text("text").notNull(),
+    isDone: boolean("is_done").notNull().default(false),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index("tasks_user_id_idx").on(table.userId)],
+);
+
+export const salesRelations = relations(sales, ({ one, many }) => ({
+  customer: one(customers, { fields: [sales.customerId], references: [customers.id] }),
+  createdBy: one(user, { fields: [sales.createdById], references: [user.id] }),
+  items: many(saleItems),
+}));
+
+export const saleItemsRelations = relations(saleItems, ({ one }) => ({
+  sale: one(sales, { fields: [saleItems.saleId], references: [sales.id] }),
+  product: one(products, { fields: [saleItems.productId], references: [products.id] }),
+}));
