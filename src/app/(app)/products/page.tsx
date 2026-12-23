@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
-import { Package, Plus, Search, SearchX } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Package, Plus, SearchX } from "lucide-react";
+import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
+import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
@@ -75,9 +75,9 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         }
       />
 
-      <Form
+      <AutoSubmitForm
         action="/products"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_14rem_11rem_auto] lg:items-start"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_14rem_11rem] lg:items-start"
       >
         <TextField
           id="products-search"
@@ -85,6 +85,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           label="Search"
           type="search"
           placeholder="Name or code, like PRD-0001"
+          enterKeyHint="search"
           defaultValue={search}
         />
         <SelectField id="products-category" name="category" label="Category" defaultValue={categoryId ?? ""}>
@@ -99,11 +100,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           <option value="active">Active</option>
           <option value="archived">Archived</option>
         </SelectField>
-        <Button type="submit" variant="secondary" className="h-14">
-          <Search className="size-5" aria-hidden />
-          Search
-        </Button>
-      </Form>
+      </AutoSubmitForm>
 
       {rows.length === 0 && totalProducts > 0 ? (
         <EmptyState
