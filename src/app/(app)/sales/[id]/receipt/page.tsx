@@ -15,6 +15,7 @@ import {
 } from "@/components/print-document";
 import { COMPANY_SLOGAN, DOCUMENT_SIGNATORY } from "@/lib/company";
 import { formatBasisPoints, formatDocumentAmount, formatDocumentPrice } from "@/lib/money";
+import { formatQuantity } from "@/lib/products";
 import { formatReceiptNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getCompanyDetails } from "../../../settings/company/queries";
@@ -32,6 +33,8 @@ export default async function ReceiptPage({ params }: PageProps<"/sales/[id]/rec
   const [sale, company] = await Promise.all([getSale(saleId), getCompanyDetails()]);
   if (!sale) notFound();
 
+  const [firstItem] = sale.items;
+  const hasOnePackageType = sale.items.every((item) => item.packageType === firstItem.packageType);
   const totalQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
   const totals = [
     { label: "Total", value: formatDocumentAmount(sale.totalKobo) },
@@ -83,7 +86,7 @@ export default async function ReceiptPage({ params }: PageProps<"/sales/[id]/rec
                   <td className={documentNumberCellClasses}>{index + 1}</td>
                   <td className={documentCellClasses}>{item.productName}</td>
                   <td className={documentNumberCellClasses}>{formatDocumentPrice(item.unitPriceKobo)}</td>
-                  <td className={documentNumberCellClasses}>{item.quantity.toLocaleString("en-NG")}</td>
+                  <td className={documentNumberCellClasses}>{formatQuantity(item.quantity, item.packageType)}</td>
                   <td className={documentNumberCellClasses}>{formatDocumentAmount(item.lineTotalKobo)}</td>
                 </tr>
               ))}
@@ -91,7 +94,9 @@ export default async function ReceiptPage({ params }: PageProps<"/sales/[id]/rec
                 <td className={documentCellClasses} />
                 <td className={`${documentCellClasses} text-center`}>Feed Totals</td>
                 <td className={documentCellClasses} />
-                <td className={documentNumberCellClasses}>{totalQuantity.toLocaleString("en-NG")}</td>
+                <td className={documentNumberCellClasses}>
+                  {hasOnePackageType && formatQuantity(totalQuantity, firstItem.packageType)}
+                </td>
                 <td className={documentNumberCellClasses}>{formatDocumentAmount(sale.subtotalKobo)}</td>
               </tr>
               {sale.discountKobo > 0 && (
