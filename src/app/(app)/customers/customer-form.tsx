@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
@@ -78,21 +79,16 @@ export function CustomerForm({ initialValues, cancelHref, canSetCreditLimit, cus
           autoFocus={!customerId}
         />
         <div className="grid gap-6 sm:grid-cols-2">
-          <TextField
+          <PhoneField
             id="customer-phone"
             label="Phone number"
-            type="tel"
-            autoComplete="off"
-            placeholder="0803 123 4567"
             value={values.phone}
             onChange={(event) => setValue("phone", event.target.value)}
             error={fieldErrors.phone}
           />
-          <TextField
+          <EmailField
             id="customer-email"
             label="Email (optional)"
-            type="email"
-            autoComplete="off"
             value={values.email}
             onChange={(event) => setValue("email", event.target.value)}
             error={fieldErrors.email}
