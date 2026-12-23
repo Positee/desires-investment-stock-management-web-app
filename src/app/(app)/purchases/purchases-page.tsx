@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { Plus, SearchX, Truck } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LinkedRow } from "@/components/ui/linked-row";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
 import {
@@ -8,6 +10,7 @@ import {
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  rowLinkClasses,
   tableBodyClasses,
   tableHeadClasses,
   tableWrapperClasses,
@@ -79,8 +82,12 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
             </thead>
             <tbody className={tableBodyClasses}>
               {rows.map((purchase) => (
-                <tr key={purchase.id}>
-                  <td className={`${cellClasses} font-medium`}>{formatPurchaseReference(purchase.id)}</td>
+                <LinkedRow key={purchase.id} href={`/purchases/${purchase.id}`}>
+                  <td className={`${cellClasses} font-medium`}>
+                    <Link href={`/purchases/${purchase.id}`} className={rowLinkClasses}>
+                      {formatPurchaseReference(purchase.id)}
+                    </Link>
+                  </td>
                   <td className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(purchase.purchaseDate)}</td>
                   <td className={cellClasses}>{purchase.supplierName}</td>
                   <td className={numberCellClasses}>{purchase.itemCount}</td>
@@ -90,7 +97,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                     {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
                   </td>
                   <td className={cellClasses}>{purchase.recordedBy}</td>
-                </tr>
+                </LinkedRow>
               ))}
             </tbody>
           </table>
