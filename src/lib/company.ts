@@ -1,5 +1,14 @@
 export const COMPANY_SETTINGS_ID = 1;
 
+export const COMPANY_SLOGAN = "To meet your heart desires in excellent products and services.";
+
+export const DOCUMENT_SIGNATORY = {
+  initials: "OAT",
+  name: "Olasoji Tehingbola",
+  role: "Managing Director",
+  phone: "0802-223-8053",
+};
+
 export type CompanyDetails = {
   companyName: string;
   tagline: string | null;

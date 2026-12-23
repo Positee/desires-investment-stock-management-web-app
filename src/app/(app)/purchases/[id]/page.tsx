@@ -65,9 +65,9 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
             </Link>
           </p>
         </div>
-        <ButtonLink href={`/purchases/${purchase.id}/supply-note`} variant="secondary">
+        <ButtonLink href={`/purchases/${purchase.id}/order`} variant="secondary">
           <Printer className="size-5" aria-hidden />
-          Supply note
+          Purchase order
         </ButtonLink>
       </header>
 

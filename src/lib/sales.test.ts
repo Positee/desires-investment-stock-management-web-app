@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateSaleTotals, formatSaleNumber } from "./sales";
+import { calculateSaleTotals, formatReceiptNumber, formatSaleNumber } from "./sales";
 
 describe("calculateSaleTotals", () => {
   it("adds line totals and applies no discount", () => {
@@ -58,5 +58,11 @@ describe("calculateSaleTotals", () => {
 describe("formatSaleNumber", () => {
   it("pads the sale id", () => {
     expect(formatSaleNumber(42)).toBe("SAL-000042");
+  });
+});
+
+describe("formatReceiptNumber", () => {
+  it("joins the sale date and the sale's place in that day", () => {
+    expect(formatReceiptNumber("2026-12-24", 3)).toBe("DR2612243");
   });
 });

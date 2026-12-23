@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table-styles";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
-import { formatSaleNumber } from "@/lib/sales";
+import { formatReceiptNumber, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getCustomerOptions } from "../customers/queries";
 import { getProductOptions } from "../products/queries";
@@ -86,10 +86,13 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
             <tbody className={tableBodyClasses}>
               {rows.map((sale) => (
                 <LinkedRow key={sale.id} href={`/sales/${sale.id}`}>
-                  <td className={`${primaryCellClasses} font-medium`}>
+                  <td className={`${primaryCellClasses} font-medium whitespace-nowrap`}>
                     <Link href={`/sales/${sale.id}`} className={rowLinkClasses}>
                       {formatSaleNumber(sale.id)}
                     </Link>
+                    <span className="block text-xs text-brand-brown">
+                      {formatReceiptNumber(sale.saleDate, sale.dailySequence)}
+                    </span>
                   </td>
                   <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
                   <td data-label="Customer" className={cellClasses}>
