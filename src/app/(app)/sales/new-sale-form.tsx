@@ -5,7 +5,7 @@ import { LoaderCircle, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { TextField } from "@/components/ui/text-field";
-import type { FieldErrors } from "@/lib/action-result";
+import { withoutFieldErrors, type FieldErrors } from "@/lib/action-result";
 import { CUSTOMER_TYPE_LABELS, projectedCreditUse } from "@/lib/customers";
 import { businessToday } from "@/lib/dates";
 import { formatKobo, parseNairaToKobo, parsePercentToBasisPoints } from "@/lib/money";
@@ -83,6 +83,11 @@ export function NewSaleForm({
       () => !isSaving && (!isDirty || window.confirm("Discard this sale? What you've entered will be lost.")),
     );
   }, [registerCloseGuard, isSaving, isDirty]);
+
+  const clearErrors = (...fields: string[]) => {
+    setServerErrors((current) => withoutFieldErrors(current, ...fields));
+    setFormError(null);
+  };
 
   const changeLines: Dispatch<SetStateAction<ProductLineDraft[]>> = (update) => {
     setLines(update);
@@ -178,7 +183,10 @@ export function NewSaleForm({
                   .join(" · "),
               }))}
               selectedValue={customerId}
-              onSelect={setCustomerId}
+              onSelect={(selectedId) => {
+                setCustomerId(selectedId);
+                clearErrors("customerId");
+              }}
               createLabel="Add new customer"
               onCreate={() => setIsAddingCustomer(true)}
               error={serverErrors.customerId}
@@ -190,7 +198,10 @@ export function NewSaleForm({
               type="date"
               max={businessToday()}
               value={saleDate}
-              onChange={(event) => setSaleDate(event.target.value)}
+              onChange={(event) => {
+                setSaleDate(event.target.value);
+                clearErrors("saleDate");
+              }}
               error={serverErrors.saleDate}
             />
           </div>
@@ -200,6 +211,7 @@ export function NewSaleForm({
               onCreated={(customer) => {
                 setCreatedCustomers((current) => [...current, customer]);
                 setCustomerId(customer.id);
+                clearErrors("customerId");
                 setIsAddingCustomer(false);
               }}
             />
@@ -233,7 +245,10 @@ export function NewSaleForm({
               placeholder="0"
               endAdornment={<span className="pr-2 text-brand-espresso/60">%</span>}
               value={discountPercent}
-              onChange={(event) => setDiscountPercent(event.target.value)}
+              onChange={(event) => {
+                setDiscountPercent(event.target.value);
+                clearErrors("discountPercent", "amountPaid");
+              }}
               error={discountError}
             />
             <TextField
@@ -243,7 +258,10 @@ export function NewSaleForm({
               placeholder="0.00"
               startAdornment="₦"
               value={amountPaid}
-              onChange={(event) => setAmountPaid(event.target.value)}
+              onChange={(event) => {
+                setAmountPaid(event.target.value);
+                clearErrors("amountPaid");
+              }}
               error={amountPaidError}
               hint={
                 totals.totalKobo > 0 && (
@@ -303,10 +321,7 @@ export function NewSaleForm({
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
-        <Button
-          type="submit"
-          disabled={isSaving || Boolean(discountError) || Boolean(amountPaidError)}
-        >
+        <Button type="submit" disabled={isSaving}>
           {isSaving ? (
             <LoaderCircle className="size-5 animate-spin" aria-hidden />
           ) : (
