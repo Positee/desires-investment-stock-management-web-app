@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
-import { Plus, Search, SearchX, Users } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Plus, SearchX, Users } from "lucide-react";
+import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
+import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LinkedRow } from "@/components/ui/linked-row";
 import { PageHeader } from "@/components/ui/page-header";
@@ -64,13 +64,14 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         }
       />
 
-      <Form action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem_auto] sm:items-start">
+      <AutoSubmitForm action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem] sm:items-start">
         <TextField
           id="customers-search"
           name="q"
           label="Search"
           type="search"
           placeholder="Name, phone or email"
+          enterKeyHint="search"
           defaultValue={search}
         />
         <SelectField id="customers-type" name="type" label="Type" defaultValue={customerType ?? ""}>
@@ -81,11 +82,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             </option>
           ))}
         </SelectField>
-        <Button type="submit" variant="secondary" className="h-14">
-          <Search className="size-5" aria-hidden />
-          Search
-        </Button>
-      </Form>
+      </AutoSubmitForm>
 
       {rows.length === 0 && totalCustomers > 0 ? (
         <EmptyState
