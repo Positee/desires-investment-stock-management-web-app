@@ -11,6 +11,7 @@ import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { ROLES } from "@/lib/permissions";
 import {
   CATEGORY_NAME_MAX_LENGTH,
+  FEED_CODE_MAX_LENGTH,
   MAX_PICTURE_BYTES,
   PACKAGE_TYPES,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
@@ -18,7 +19,7 @@ import {
   type PackageType,
 } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
-import { nairaAmount } from "@/lib/validation";
+import { nairaAmount, optionalText } from "@/lib/validation";
 import { hasProductHistory } from "./queries";
 
 const productDetails = {
@@ -27,6 +28,7 @@ const productDetails = {
     .trim()
     .min(1, "Enter the product name.")
     .max(PRODUCT_NAME_MAX_LENGTH, `Keep the name under ${PRODUCT_NAME_MAX_LENGTH} characters.`),
+  feedCode: optionalText(FEED_CODE_MAX_LENGTH, "feed code"),
   description: z
     .string()
     .trim()
@@ -68,6 +70,7 @@ const categoryInput = z.object({
 const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
 const PICTURE_ERROR = "That picture couldn't be used. Choose a JPG, PNG or WebP photo.";
 const DUPLICATE_NAME_ERROR = "A product with this name already exists.";
+const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this feed code.";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change products.";
 const MISSING_PRODUCT_ERROR = "This product no longer exists.";
 
@@ -158,6 +161,9 @@ export async function createProduct(
     if (isUniqueViolation(error, "products_name_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { name: DUPLICATE_NAME_ERROR } };
     }
+    if (isUniqueViolation(error, "products_feed_code_lower_unique")) {
+      return { ok: false, error: "Check the product details.", fieldErrors: { feedCode: DUPLICATE_FEED_CODE_ERROR } };
+    }
     throw error;
   }
 }
@@ -188,6 +194,7 @@ export async function updateProduct(
       const [current] = await tx
         .select({
           name: products.name,
+          feedCode: products.feedCode,
           description: products.description,
           categoryId: products.categoryId,
           packageType: products.packageType,
@@ -254,6 +261,9 @@ export async function updateProduct(
     }
     if (isUniqueViolation(error, "products_name_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { name: DUPLICATE_NAME_ERROR } };
+    }
+    if (isUniqueViolation(error, "products_feed_code_lower_unique")) {
+      return { ok: false, error: "Check the product details.", fieldErrors: { feedCode: DUPLICATE_FEED_CODE_ERROR } };
     }
     throw error;
   }

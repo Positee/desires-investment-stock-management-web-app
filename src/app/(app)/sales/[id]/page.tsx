@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
 import {
   headerCellClasses,
   numberCellClasses,
@@ -50,19 +51,25 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
         Sales history
       </Link>
 
-      <header className="flex flex-col items-start gap-2">
-        {sale.status === "voided" && (
-          <span className="inline-flex rounded-full bg-status-error/10 px-2.5 py-0.5 text-xs font-medium text-status-error">
-            Voided
-          </span>
-        )}
-        <h1 className="font-heading text-3xl text-brand-espresso">{formatSaleNumber(sale.id)}</h1>
-        <p className="text-brand-brown">
-          {formatIsoDate(sale.saleDate)} ·{" "}
-          <Link href={`/customers/${sale.customerId}`} className={linkClasses}>
-            {sale.customerName}
-          </Link>
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col items-start gap-2">
+          {sale.status === "voided" && (
+            <span className="inline-flex rounded-full bg-status-error/10 px-2.5 py-0.5 text-xs font-medium text-status-error">
+              Voided
+            </span>
+          )}
+          <h1 className="font-heading text-3xl text-brand-espresso">{formatSaleNumber(sale.id)}</h1>
+          <p className="text-brand-brown">
+            {formatIsoDate(sale.saleDate)} ·{" "}
+            <Link href={`/customers/${sale.customerId}`} className={linkClasses}>
+              {sale.customerName}
+            </Link>
+          </p>
+        </div>
+        <ButtonLink href={`/sales/${sale.id}/receipt`} variant="secondary">
+          <Printer className="size-5" aria-hidden />
+          Receipt
+        </ButtonLink>
       </header>
 
       <dl className="grid gap-4 sm:grid-cols-3">

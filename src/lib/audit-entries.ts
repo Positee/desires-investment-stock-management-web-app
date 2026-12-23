@@ -5,9 +5,14 @@ import { formatBasisPoints, formatKobo } from "./money";
 import { formatPackageType, formatProductCode, PACKAGE_TYPES, type PackageType } from "./products";
 import { formatPurchaseReference } from "./purchases";
 import { formatSaleNumber } from "./sales";
+import { formatStaffCode } from "./staff";
 
 export const AUDIT_ACTIONS = {
+  accountCreated: "account.created",
+  accountDisabled: "account.disabled",
+  accountEnabled: "account.enabled",
   categoryCreated: "category.created",
+  companyUpdated: "company.updated",
   customerCreated: "customer.created",
   customerUpdated: "customer.updated",
   productArchived: "product.archived",
@@ -16,13 +21,25 @@ export const AUDIT_ACTIONS = {
   productUpdated: "product.updated",
   purchaseCreated: "purchase.created",
   saleCreated: "sale.created",
+  staffCreated: "staff.created",
+  staffUpdated: "staff.updated",
   supplierCreated: "supplier.created",
   supplierUpdated: "supplier.updated",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 
-export const AUDIT_ENTITY_TYPES = ["sale", "purchase", "product", "customer", "supplier", "category"] as const;
+export const AUDIT_ENTITY_TYPES = [
+  "sale",
+  "purchase",
+  "product",
+  "customer",
+  "supplier",
+  "category",
+  "staff",
+  "account",
+  "company",
+] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
@@ -33,6 +50,9 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
   customer: "Customers",
   supplier: "Suppliers",
   category: "Categories",
+  staff: "Staff records",
+  account: "User accounts",
+  company: "Company settings",
 };
 
 export type AuditNames = {
@@ -97,6 +117,7 @@ const purchaseChanges = z.object({
 
 const productCreatedChanges = z.object({
   name: z.string(),
+  feedCode: z.string().nullish(),
   packageType: z.enum(PACKAGE_TYPES),
   purchasePriceKobo: kobo,
   salesPriceKobo: kobo,
@@ -108,6 +129,7 @@ const productCreatedChanges = z.object({
 const productUpdatedChanges = z
   .object({
     name: changeOf(z.string()),
+    feedCode: changeOf(z.string().nullable()),
     description: changeOf(z.string().nullable()),
     categoryId: changeOf(id.nullable()),
     packageType: changeOf(z.enum(PACKAGE_TYPES)),
@@ -171,6 +193,56 @@ const supplierUpdatedChanges = z
 
 const categoryChanges = z.object({ name: z.string() });
 
+const staffDetails = {
+  name: z.string(),
+  phone: z.string(),
+  secondPhone: z.string().nullable(),
+  address: z.string(),
+  qualification: z.string().nullable(),
+  dateOfBirth: z.string().nullable(),
+  guarantorName: z.string().nullable(),
+  guarantorAddress: z.string().nullable(),
+  guarantorPhone: z.string().nullable(),
+  salaryKobo: kobo,
+};
+
+const staffCreatedChanges = z.object(staffDetails);
+
+const staffUpdatedChanges = z
+  .object({
+    name: changeOf(staffDetails.name),
+    phone: changeOf(staffDetails.phone),
+    secondPhone: changeOf(staffDetails.secondPhone),
+    address: changeOf(staffDetails.address),
+    qualification: changeOf(staffDetails.qualification),
+    dateOfBirth: changeOf(staffDetails.dateOfBirth),
+    guarantorName: changeOf(staffDetails.guarantorName),
+    guarantorAddress: changeOf(staffDetails.guarantorAddress),
+    guarantorPhone: changeOf(staffDetails.guarantorPhone),
+    salaryKobo: changeOf(staffDetails.salaryKobo),
+  })
+  .partial();
+
+const accountChanges = z.object({ name: z.string(), username: z.string(), staffId: z.number().optional() });
+
+const companyUpdatedChanges = z
+  .object({
+    companyName: changeOf(z.string()),
+    tagline: changeOf(z.string().nullable()),
+    address: changeOf(z.string().nullable()),
+    phone: changeOf(z.string().nullable()),
+    email: changeOf(z.string().nullable()),
+    website: changeOf(z.string().nullable()),
+    registrationNumber: changeOf(z.string().nullable()),
+    vatNumber: changeOf(z.string().nullable()),
+  })
+  .partial();
+
+type AccountAction =
+  | typeof AUDIT_ACTIONS.accountCreated
+  | typeof AUDIT_ACTIONS.accountDisabled
+  | typeof AUDIT_ACTIONS.accountEnabled;
+
 type ParsedAuditEntry =
   | { action: typeof AUDIT_ACTIONS.saleCreated; entityId: number; changes: z.infer<typeof saleChanges> }
   | { action: typeof AUDIT_ACTIONS.purchaseCreated; entityId: number; changes: z.infer<typeof purchaseChanges> }
@@ -182,6 +254,10 @@ type ParsedAuditEntry =
   | { action: typeof AUDIT_ACTIONS.supplierCreated; entityId: number; changes: z.infer<typeof supplierCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.supplierUpdated; entityId: number; changes: z.infer<typeof supplierUpdatedChanges> }
   | { action: typeof AUDIT_ACTIONS.categoryCreated; entityId: number; changes: z.infer<typeof categoryChanges> }
+  | { action: typeof AUDIT_ACTIONS.staffCreated; entityId: number; changes: z.infer<typeof staffCreatedChanges> }
+  | { action: typeof AUDIT_ACTIONS.staffUpdated; entityId: number; changes: z.infer<typeof staffUpdatedChanges> }
+  | { action: typeof AUDIT_ACTIONS.companyUpdated; entityId: number; changes: z.infer<typeof companyUpdatedChanges> }
+  | { action: AccountAction; entityId: string; changes: z.infer<typeof accountChanges> }
   | { action: "unreadable"; storedAction: string; entityId: string; changes: unknown };
 
 const CHANGE_SCHEMAS = {
@@ -196,10 +272,17 @@ const CHANGE_SCHEMAS = {
   [AUDIT_ACTIONS.supplierCreated]: supplierCreatedChanges,
   [AUDIT_ACTIONS.supplierUpdated]: supplierUpdatedChanges,
   [AUDIT_ACTIONS.categoryCreated]: categoryChanges,
+  [AUDIT_ACTIONS.staffCreated]: staffCreatedChanges,
+  [AUDIT_ACTIONS.staffUpdated]: staffUpdatedChanges,
+  [AUDIT_ACTIONS.companyUpdated]: companyUpdatedChanges,
+  [AUDIT_ACTIONS.accountCreated]: accountChanges,
+  [AUDIT_ACTIONS.accountDisabled]: accountChanges,
+  [AUDIT_ACTIONS.accountEnabled]: accountChanges,
 } satisfies Record<AuditAction, z.ZodType>;
 
 const PRODUCT_FIELD_LABELS = {
   name: "Name",
+  feedCode: "Feed code",
   description: "Description",
   categoryId: "Category",
   packageType: "Sold per",
@@ -226,20 +309,55 @@ const SUPPLIER_FIELD_LABELS = {
   notes: "Notes",
 } as const;
 
+const STAFF_FIELD_LABELS = {
+  name: "Name",
+  phone: "Phone",
+  secondPhone: "Second phone",
+  address: "Address",
+  qualification: "Qualification",
+  dateOfBirth: "Date of birth",
+  guarantorName: "Guarantor",
+  guarantorAddress: "Guarantor address",
+  guarantorPhone: "Guarantor phone",
+  salaryKobo: "Salary",
+} as const;
+
+const COMPANY_FIELD_LABELS = {
+  companyName: "Company name",
+  tagline: "Tagline",
+  address: "Address",
+  phone: "Phone",
+  email: "Email",
+  website: "Website",
+  registrationNumber: "RC number",
+  vatNumber: "VAT number",
+} as const;
+
+const ACCOUNT_ACTIVITIES: Record<AccountAction, { activity: string; summary: string }> = {
+  [AUDIT_ACTIONS.accountCreated]: { activity: "Account created", summary: "Can sign in as staff" },
+  [AUDIT_ACTIONS.accountDisabled]: { activity: "Account disabled", summary: "Signed out and can no longer sign in" },
+  [AUDIT_ACTIONS.accountEnabled]: { activity: "Account enabled", summary: "Can sign in again" },
+};
+
 const NONE = "None";
 
 function isAuditAction(action: string): action is AuditAction {
   return action in CHANGE_SCHEMAS;
 }
 
+function isAccountAction(action: AuditAction): action is AccountAction {
+  return action in ACCOUNT_ACTIVITIES;
+}
+
 export function parseAuditEntry({ action, entityId, changes }: StoredAuditEntry): ParsedAuditEntry {
   const numericId = Number(entityId);
   const unreadable = { action: "unreadable" as const, storedAction: action, entityId, changes };
-  if (!isAuditAction(action) || !Number.isSafeInteger(numericId)) return unreadable;
+  if (!isAuditAction(action)) return unreadable;
+  if (!isAccountAction(action) && !Number.isSafeInteger(numericId)) return unreadable;
 
   const parsed = CHANGE_SCHEMAS[action].safeParse(changes);
   if (!parsed.success) return unreadable;
-  return { action, entityId: numericId, changes: parsed.data } as ParsedAuditEntry;
+  return { action, entityId: isAccountAction(action) ? entityId : numericId, changes: parsed.data } as ParsedAuditEntry;
 }
 
 export function collectAuditReferences(entries: ParsedAuditEntry[]): AuditReferences {
@@ -401,6 +519,17 @@ function formatSupplierField(_field: keyof typeof SUPPLIER_FIELD_LABELS, value: 
   return value === null || value === "" ? NONE : String(value);
 }
 
+function formatStaffField(field: keyof typeof STAFF_FIELD_LABELS, value: string | number | null) {
+  if (value === null || value === "") return NONE;
+  if (field === "salaryKobo") return formatKobo(Number(value));
+  if (field === "dateOfBirth") return formatIsoDate(String(value));
+  return String(value);
+}
+
+function formatCompanyField(_field: keyof typeof COMPANY_FIELD_LABELS, value: string | number | null) {
+  return value === null || value === "" ? NONE : String(value);
+}
+
 function formatProductField(
   field: keyof typeof PRODUCT_FIELD_LABELS,
   value: string | number | null,
@@ -466,6 +595,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         summary: `${formatPackageType(changes.packageType)} · cost ${formatKobo(changes.purchasePriceKobo)} · selling ${formatKobo(changes.salesPriceKobo)}`,
         details: [
           { label: "Name", value: changes.name },
+          { label: "Feed code", value: changes.feedCode ?? NONE },
           { label: "Category", value: categoryName(changes.categoryId, names) },
           { label: "Sold per", value: formatPackageType(changes.packageType) },
           { label: "Cost price", value: formatKobo(changes.purchasePriceKobo) },
@@ -571,6 +701,50 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         activity: "Category added",
         record: { label: entry.changes.name },
         summary: "New product category",
+        details: [],
+        lines: [],
+      };
+
+    case AUDIT_ACTIONS.staffCreated: {
+      const { changes } = entry;
+      return {
+        activity: "Staff record added",
+        record: { label: changes.name, href: `/staff/${entry.entityId}/edit` },
+        summary: `${formatStaffCode(entry.entityId)} · salary ${formatKobo(changes.salaryKobo)}`,
+        details: (Object.keys(STAFF_FIELD_LABELS) as (keyof typeof STAFF_FIELD_LABELS)[]).map((field) => ({
+          label: STAFF_FIELD_LABELS[field],
+          value: formatStaffField(field, changes[field]),
+        })),
+        lines: [],
+      };
+    }
+
+    case AUDIT_ACTIONS.staffUpdated:
+      return editView(
+        "Staff record edited",
+        { label: formatStaffCode(entry.entityId), href: `/staff/${entry.entityId}/edit` },
+        describeFieldChanges(entry.changes, STAFF_FIELD_LABELS, formatStaffField),
+      );
+
+    case AUDIT_ACTIONS.companyUpdated:
+      return editView(
+        "Company settings edited",
+        { label: "Company settings", href: "/settings/company" },
+        describeFieldChanges(entry.changes, COMPANY_FIELD_LABELS, formatCompanyField),
+      );
+
+    case AUDIT_ACTIONS.accountCreated:
+    case AUDIT_ACTIONS.accountDisabled:
+    case AUDIT_ACTIONS.accountEnabled:
+      return {
+        activity: ACCOUNT_ACTIVITIES[entry.action].activity,
+        record: { label: `${entry.changes.name} (${entry.changes.username})`, href: "/staff/accounts" },
+        summary: [
+          entry.changes.staffId && formatStaffCode(entry.changes.staffId),
+          ACCOUNT_ACTIVITIES[entry.action].summary,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         details: [],
         lines: [],
       };

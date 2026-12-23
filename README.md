@@ -71,6 +71,7 @@ The free tier pauses when idle, so the first request after a quiet period takes 
 | `npm run db:generate -- --name <change>` | Creates a migration in `drizzle/` from changes to `src/db/` |
 | `npm run db:migrate`                     | Applies pending migrations to the database in `.env.local`  |
 | `npm run create-super-admin`             | Creates the first super admin                               |
+| `npm run reset-password`                 | Sets a new password for an account and signs it out         |
 
 ## Deployment
 

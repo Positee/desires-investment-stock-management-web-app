@@ -5,7 +5,7 @@ import { LoaderCircle, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { TextField } from "@/components/ui/text-field";
-import type { FieldErrors } from "@/lib/action-result";
+import { withoutFieldErrors, type FieldErrors } from "@/lib/action-result";
 import { businessToday } from "@/lib/dates";
 import { formatKobo, parseNairaToKobo } from "@/lib/money";
 import { NewContactPanel } from "../new-contact-panel";
@@ -65,6 +65,11 @@ export function NewPurchaseForm({
       () => !isSaving && (!isDirty || window.confirm("Discard this purchase? What you've entered will be lost.")),
     );
   }, [registerCloseGuard, isSaving, isDirty]);
+
+  const clearErrors = (...fields: string[]) => {
+    setServerErrors((current) => withoutFieldErrors(current, ...fields));
+    setFormError(null);
+  };
 
   const changeLines: Dispatch<SetStateAction<ProductLineDraft[]>> = (update) => {
     setLines(update);
@@ -135,7 +140,10 @@ export function NewPurchaseForm({
                 description: supplier.phone ?? undefined,
               }))}
               selectedValue={supplierId}
-              onSelect={setSupplierId}
+              onSelect={(selectedId) => {
+                setSupplierId(selectedId);
+                clearErrors("supplierId");
+              }}
               createLabel="Add new supplier"
               onCreate={() => setIsAddingSupplier(true)}
               error={serverErrors.supplierId}
@@ -146,7 +154,10 @@ export function NewPurchaseForm({
               type="date"
               max={businessToday()}
               value={purchaseDate}
-              onChange={(event) => setPurchaseDate(event.target.value)}
+              onChange={(event) => {
+                setPurchaseDate(event.target.value);
+                clearErrors("purchaseDate");
+              }}
               error={serverErrors.purchaseDate}
             />
           </div>
@@ -158,6 +169,7 @@ export function NewPurchaseForm({
               onCreated={(supplier) => {
                 setSupplierOptions((current) => [...current, supplier].sort(byName));
                 setSupplierId(supplier.id);
+                clearErrors("supplierId");
                 setIsAddingSupplier(false);
               }}
             />
@@ -190,7 +202,10 @@ export function NewPurchaseForm({
               placeholder="0.00"
               startAdornment="₦"
               value={total}
-              onChange={(event) => setTotal(event.target.value)}
+              onChange={(event) => {
+                setTotal(event.target.value);
+                clearErrors("total", "amountPaid");
+              }}
               error={totalError}
               hint="What the supplier charged for everything above."
             />
@@ -201,7 +216,10 @@ export function NewPurchaseForm({
               placeholder="0.00"
               startAdornment="₦"
               value={amountPaid}
-              onChange={(event) => setAmountPaid(event.target.value)}
+              onChange={(event) => {
+                setAmountPaid(event.target.value);
+                clearErrors("amountPaid");
+              }}
               error={amountPaidError}
               hint={
                 totalKobo !== null &&
@@ -247,7 +265,7 @@ export function NewPurchaseForm({
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isSaving || Boolean(totalError) || Boolean(amountPaidError)}>
+        <Button type="submit" disabled={isSaving}>
           {isSaving ? (
             <LoaderCircle className="size-5 animate-spin" aria-hidden />
           ) : (
