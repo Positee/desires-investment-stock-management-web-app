@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, ShoppingCart } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LinkedRow } from "@/components/ui/linked-row";
 import {
   amountDueCellClasses,
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  rowLinkClasses,
   tableBodyClasses,
   tableHeadClasses,
   tableWrapperClasses,
@@ -164,8 +166,12 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 </thead>
                 <tbody className={tableBodyClasses}>
                   {recentSales.map((sale) => (
-                    <tr key={sale.id}>
-                      <td className={`${cellClasses} font-medium whitespace-nowrap`}>{formatSaleNumber(sale.id)}</td>
+                    <LinkedRow key={sale.id} href={`/sales/${sale.id}`}>
+                      <td className={`${cellClasses} font-medium whitespace-nowrap`}>
+                        <Link href={`/sales/${sale.id}`} className={rowLinkClasses}>
+                          {formatSaleNumber(sale.id)}
+                        </Link>
+                      </td>
                       <td className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
                       <td className={numberCellClasses}>{sale.itemCount}</td>
                       <td className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
@@ -173,7 +179,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                       <td className={amountDueCellClasses(sale.amountDueKobo)}>
                         {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
                       </td>
-                    </tr>
+                    </LinkedRow>
                   ))}
                 </tbody>
               </table>

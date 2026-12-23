@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Plus, Search, SearchX, Users } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LinkedRow } from "@/components/ui/linked-row";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
 import { SelectField } from "@/components/ui/select-field";
@@ -12,6 +13,7 @@ import {
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  rowLinkClasses,
   tableBodyClasses,
   tableHeadClasses,
   tableWrapperClasses,
@@ -125,12 +127,9 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                 const isOverLimit =
                   customer.creditLimitKobo !== null && customer.outstandingKobo > customer.creditLimitKobo;
                 return (
-                  <tr key={customer.id}>
+                  <LinkedRow key={customer.id} href={`/customers/${customer.id}`}>
                     <td className={cellClasses}>
-                      <Link
-                        href={`/customers/${customer.id}`}
-                        className="rounded-md font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
-                      >
+                      <Link href={`/customers/${customer.id}`} className={`font-medium ${rowLinkClasses}`}>
                         {customer.name}
                       </Link>
                       {customer.email && <p className="text-brand-brown">{customer.email}</p>}
@@ -148,7 +147,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                     <td className={`${cellClasses} whitespace-nowrap`}>
                       {customer.lastSaleDate ? formatIsoDate(customer.lastSaleDate) : "Never"}
                     </td>
-                  </tr>
+                  </LinkedRow>
                 );
               })}
             </tbody>
