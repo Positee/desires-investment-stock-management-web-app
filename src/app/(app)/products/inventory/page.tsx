@@ -7,8 +7,11 @@ import {
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
+  tableRowClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
 import { formatKobo } from "@/lib/money";
@@ -39,7 +42,7 @@ export default async function InventoryPage() {
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-160 text-left text-sm">
+          <table className={`${tableClasses} md:min-w-160`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Product</th>
@@ -53,8 +56,8 @@ export default async function InventoryPage() {
             </thead>
             <tbody className={tableBodyClasses}>
               {inventory.map((product) => (
-                <tr key={product.id}>
-                  <td className={`${cellClasses} font-medium`}>
+                <tr key={product.id} className={tableRowClasses}>
+                  <td className={`${primaryCellClasses} font-medium`}>
                     <Link
                       href={`/products/${product.id}`}
                       className="rounded-md hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
@@ -62,14 +65,14 @@ export default async function InventoryPage() {
                       {product.name}
                     </Link>
                   </td>
-                  <td className={numberCellClasses}>
+                  <td data-label="In stock" className={numberCellClasses}>
                     {formatQuantity(product.stockQuantity, product.packageType)}
                   </td>
                   {canSeeCost && (
-                    <td className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
+                    <td data-label="Cost price" className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
                   )}
-                  <td className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
-                  <td className={cellClasses}>
+                  <td data-label="Selling price" className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
+                  <td data-label="Status" className={cellClasses}>
                     <StockStatusBadge stockQuantity={product.stockQuantity} isArchived={false} />
                   </td>
                 </tr>

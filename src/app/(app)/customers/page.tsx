@@ -13,8 +13,10 @@ import {
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   rowLinkClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
@@ -107,7 +109,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-4xl text-left text-sm">
+          <table className={`${tableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Customer</th>
@@ -125,23 +127,25 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                   customer.creditLimitKobo !== null && customer.outstandingKobo > customer.creditLimitKobo;
                 return (
                   <LinkedRow key={customer.id} href={`/customers/${customer.id}`}>
-                    <td className={cellClasses}>
+                    <td className={primaryCellClasses}>
                       <Link href={`/customers/${customer.id}`} className={`font-medium ${rowLinkClasses}`}>
                         {customer.name}
                       </Link>
                       {customer.email && <p className="text-brand-brown">{customer.email}</p>}
                     </td>
-                    <td className={cellClasses}>
+                    <td data-label="Type" className={cellClasses}>
                       <CustomerTypeBadge customerType={customer.customerType} />
                     </td>
-                    <td className={`${cellClasses} whitespace-nowrap`}>{customer.phone ?? "—"}</td>
-                    <td className={numberCellClasses}>{customer.saleCount}</td>
-                    <td className={numberCellClasses}>{formatKobo(customer.totalBoughtKobo)}</td>
-                    <td className={amountDueCellClasses(customer.outstandingKobo)}>
-                      {customer.outstandingKobo > 0 ? formatKobo(customer.outstandingKobo) : "—"}
-                      {isOverLimit && <p className="text-xs text-status-warning">Over credit limit</p>}
+                    <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>{customer.phone ?? "—"}</td>
+                    <td data-label="Sales" className={numberCellClasses}>{customer.saleCount}</td>
+                    <td data-label="Total bought" className={numberCellClasses}>{formatKobo(customer.totalBoughtKobo)}</td>
+                    <td data-label="Owes" className={amountDueCellClasses(customer.outstandingKobo)}>
+                      <span>
+                        {customer.outstandingKobo > 0 ? formatKobo(customer.outstandingKobo) : "—"}
+                        {isOverLimit && <span className="block text-xs text-status-warning">Over credit limit</span>}
+                      </span>
                     </td>
-                    <td className={`${cellClasses} whitespace-nowrap`}>
+                    <td data-label="Last sale" className={`${cellClasses} whitespace-nowrap`}>
                       {customer.lastSaleDate ? formatIsoDate(customer.lastSaleDate) : "Never"}
                     </td>
                   </LinkedRow>

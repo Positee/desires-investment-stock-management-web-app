@@ -10,8 +10,11 @@ import { SelectField } from "@/components/ui/select-field";
 import {
   cellClasses,
   headerCellClasses,
+  primaryCellClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
+  tableRowClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
 import { TextField } from "@/components/ui/text-field";
@@ -138,7 +141,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-4xl text-left text-sm">
+          <table className={`${tableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>When</th>
@@ -154,13 +157,13 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
                 const hasMore = view.details.length > 0 || view.lines.length > 0;
 
                 return (
-                  <tr key={entry.id} className="align-top">
-                    <td className={`${cellClasses} whitespace-nowrap text-brand-brown tabular-nums`}>
+                  <tr key={entry.id} className={`${tableRowClasses} align-top`}>
+                    <td data-label="When" className={`${cellClasses} whitespace-nowrap text-brand-brown tabular-nums`}>
                       {formatBusinessDateTime(entry.createdAt)}
                     </td>
-                    <td className={`${cellClasses} whitespace-nowrap`}>{entry.actorName}</td>
-                    <td className={`${cellClasses} whitespace-nowrap font-medium`}>{view.activity}</td>
-                    <td className={`${cellClasses} min-w-40`}>
+                    <td data-label="Who" className={`${cellClasses} whitespace-nowrap`}>{entry.actorName}</td>
+                    <td className={`${primaryCellClasses} whitespace-nowrap font-medium max-md:order-first`}>{view.activity}</td>
+                    <td data-label="Record" className={`${cellClasses} min-w-40`}>
                       {view.record.href ? (
                         <Link
                           href={view.record.href}
@@ -172,7 +175,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
                         <span className="font-medium">{view.record.label}</span>
                       )}
                     </td>
-                    <td className={`${cellClasses} w-full`}>
+                    <td className="w-full px-4 py-3 max-md:p-0 max-md:pt-1">
                       {hasMore ? (
                         <details className="group">
                           <summary className="flex cursor-pointer list-none items-start gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange [&::-webkit-details-marker]:hidden">
