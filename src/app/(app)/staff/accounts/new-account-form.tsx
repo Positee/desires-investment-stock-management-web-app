@@ -18,17 +18,25 @@ export function NewAccountForm() {
     if (isSaving) return;
     const form = event.currentTarget;
     const formData = new FormData(form);
-    setIsSaving(true);
+    const password = String(formData.get("password"));
+    const confirmedPassword = String(formData.get("confirmedPassword"));
     setFormError(null);
     setFieldErrors({});
     setCreatedUsername(null);
+    if (password !== confirmedPassword) {
+      setFieldErrors({
+        confirmedPassword: confirmedPassword ? "The passwords don't match. Type them again." : "Type the password again.",
+      });
+      return;
+    }
+    setIsSaving(true);
 
     try {
       const result = await createStaffAccount({
         name: String(formData.get("name")),
         username: String(formData.get("username")),
         email: String(formData.get("email")),
-        password: String(formData.get("password")),
+        password,
       });
       if (!result.ok) {
         setFormError(result.error);
@@ -68,7 +76,15 @@ export function NewAccountForm() {
           error={fieldErrors.username}
           hint="3 to 30 letters, numbers, dots, underscores or hyphens."
         />
-        <TextField id="account-email" name="email" label="Email" type="email" autoComplete="off" error={fieldErrors.email} />
+        <TextField
+          id="account-email"
+          name="email"
+          label="Email"
+          type="email"
+          autoComplete="off"
+          error={fieldErrors.email}
+          className="sm:col-span-2"
+        />
         <TextField
           id="account-password"
           name="password"
@@ -77,6 +93,15 @@ export function NewAccountForm() {
           autoComplete="new-password"
           error={fieldErrors.password}
           hint="At least 8 characters."
+        />
+        <TextField
+          id="account-confirmed-password"
+          name="confirmedPassword"
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          error={fieldErrors.confirmedPassword}
+          hint="Type the same password again."
         />
         <Button type="submit" disabled={isSaving} className="justify-self-start sm:col-span-2">
           {isSaving ? (
