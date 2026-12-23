@@ -11,21 +11,13 @@ import {
   CUSTOMER_NAME_MAX_LENGTH,
   CUSTOMER_NOTES_MAX_LENGTH,
   CUSTOMER_TYPES,
-  EMAIL_MAX_LENGTH,
   normalizePhone,
   type CustomerType,
 } from "@/lib/customers";
 import { parseNairaToKobo } from "@/lib/money";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
-
-const optionalText = (maxLength: number, label: string) =>
-  z
-    .string()
-    .trim()
-    .max(maxLength, `Keep the ${label} under ${maxLength} characters.`)
-    .optional()
-    .transform((value) => value || null);
+import { optionalEmail, optionalText } from "@/lib/validation";
 
 const customerInput = z.object({
   name: z
@@ -44,13 +36,7 @@ const customerInput = z.object({
     }
     return phone;
   }),
-  email: z
-    .string()
-    .trim()
-    .max(EMAIL_MAX_LENGTH)
-    .refine((value) => !value || z.email().safeParse(value).success, "Enter an email like name@example.com.")
-    .optional()
-    .transform((value) => value || null),
+  email: optionalEmail,
   customerType: z.enum(CUSTOMER_TYPES, "Choose a customer type."),
   address: optionalText(CUSTOMER_ADDRESS_MAX_LENGTH, "address"),
   notes: optionalText(CUSTOMER_NOTES_MAX_LENGTH, "notes"),

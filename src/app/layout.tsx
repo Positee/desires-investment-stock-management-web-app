@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Lato, Ubuntu } from "next/font/google";
+import { APP_DESCRIPTION, APP_SHORT_NAME, COMPANY_NAME, SURFACE_CREAM_HEX } from "@/lib/brand";
 import "./globals.css";
 
 const ubuntu = Ubuntu({
@@ -16,10 +17,15 @@ const lato = Lato({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Desires Investment Limited",
-    default: "Desires Investment Limited",
+    template: `%s | ${COMPANY_NAME}`,
+    default: COMPANY_NAME,
   },
-  description: "Sales, inventory and records for Desires Investment Limited.",
+  description: APP_DESCRIPTION,
+  appleWebApp: { title: APP_SHORT_NAME },
+};
+
+export const viewport: Viewport = {
+  themeColor: SURFACE_CREAM_HEX,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

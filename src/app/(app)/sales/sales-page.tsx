@@ -8,10 +8,13 @@ import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
 import {
   amountDueCellClasses,
   cellClasses,
+  desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   rowLinkClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
@@ -67,7 +70,7 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-4xl text-left text-sm">
+          <table className={`${tableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Sale</th>
@@ -83,13 +86,13 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
             <tbody className={tableBodyClasses}>
               {rows.map((sale) => (
                 <LinkedRow key={sale.id} href={`/sales/${sale.id}`}>
-                  <td className={`${cellClasses} font-medium`}>
+                  <td className={`${primaryCellClasses} font-medium`}>
                     <Link href={`/sales/${sale.id}`} className={rowLinkClasses}>
                       {formatSaleNumber(sale.id)}
                     </Link>
                   </td>
-                  <td className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
-                  <td className={cellClasses}>
+                  <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
+                  <td data-label="Customer" className={cellClasses}>
                     <Link
                       href={`/customers/${sale.customerId}`}
                       className="rounded-md hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
@@ -97,13 +100,13 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
                       {sale.customerName}
                     </Link>
                   </td>
-                  <td className={numberCellClasses}>{sale.itemCount}</td>
-                  <td className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
-                  <td className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
-                  <td className={amountDueCellClasses(sale.amountDueKobo)}>
+                  <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{sale.itemCount}</td>
+                  <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
+                  <td data-label="Paid" className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
+                  <td data-label="Due" className={amountDueCellClasses(sale.amountDueKobo)}>
                     {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
                   </td>
-                  <td className={cellClasses}>{sale.recordedBy}</td>
+                  <td className={desktopOnlyCellClasses}>{sale.recordedBy}</td>
                 </LinkedRow>
               ))}
             </tbody>

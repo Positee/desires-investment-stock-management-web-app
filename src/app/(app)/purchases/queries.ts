@@ -11,6 +11,7 @@ export async function getPurchasesPage(page: number) {
       .select({
         id: purchases.id,
         purchaseDate: purchases.purchaseDate,
+        supplierId: purchases.supplierId,
         supplierName: suppliers.name,
         totalKobo: purchases.totalKobo,
         amountPaidKobo: purchases.amountPaidKobo,
@@ -38,6 +39,7 @@ export async function getPurchase(purchaseId: number) {
       .select({
         id: purchases.id,
         purchaseDate: purchases.purchaseDate,
+        supplierId: purchases.supplierId,
         supplierName: suppliers.name,
         totalKobo: purchases.totalKobo,
         amountPaidKobo: purchases.amountPaidKobo,
