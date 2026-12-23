@@ -17,6 +17,13 @@ const displayDateFormatter = new Intl.DateTimeFormat("en-NG", {
   year: "numeric",
 });
 
+const longDateFormatter = new Intl.DateTimeFormat("en-NG", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
 const dateTimeFormatter = new Intl.DateTimeFormat("en-NG", {
   timeZone: BUSINESS_TIME_ZONE,
   day: "numeric",
@@ -37,6 +44,14 @@ export function businessToday() {
 
 export function formatIsoDate(isoDate: string) {
   return displayDateFormatter.format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+export function formatLongDate(isoDate: string) {
+  return longDateFormatter.format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+export function formatNumericDate(isoDate: string) {
+  return isoDate.split("-").reverse().join("/");
 }
 
 export function formatBusinessDateTime(moment: Date) {

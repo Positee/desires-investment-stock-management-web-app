@@ -18,7 +18,7 @@ import {
 import { formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
 import { formatBasisPoints, formatKobo } from "@/lib/money";
 import { formatProductCode, formatQuantity } from "@/lib/products";
-import { formatSaleNumber } from "@/lib/sales";
+import { formatReceiptNumber, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getSale } from "../queries";
 
@@ -95,6 +95,10 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
             <div>
               <dt className="text-sm text-brand-brown">Sale date</dt>
               <dd className="font-medium">{formatIsoDate(sale.saleDate)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brand-brown">Receipt number</dt>
+              <dd className="font-medium">{formatReceiptNumber(sale.saleDate, sale.dailySequence)}</dd>
             </div>
             <div>
               <dt className="text-sm text-brand-brown">Customer</dt>

@@ -1,70 +1,88 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import type { CompanyDetails } from "@/lib/company";
+import { formatLongDate } from "@/lib/dates";
 
-export const documentTableClasses = "w-full border-collapse text-left text-sm tabular-nums";
-export const documentCellClasses = "border border-brand-black px-2 py-1.5";
+export const documentTableClasses =
+  "w-full border-collapse text-left text-[10pt] tabular-nums max-md:text-[8pt] md:[&_th]:text-[11pt] print:[&_th]:text-[11pt] [&_tr]:break-inside-avoid";
+export const documentCellClasses = "border border-brand-black px-1.5 py-1 max-md:px-1";
+export const documentIndexHeaderClasses = `${documentCellClasses} w-[0.62in] text-center max-md:w-8`;
 export const documentNumberCellClasses = `${documentCellClasses} text-right whitespace-nowrap`;
 
 type PrintDocumentProps = {
   company: CompanyDetails;
-  title: string;
-  isVoided?: boolean;
+  className?: string;
   children: ReactNode;
 };
 
-export function PrintDocument({ company, title, isVoided = false, children }: PrintDocumentProps) {
+export function PrintDocument({ company, className = "font-document text-[12pt]", children }: PrintDocumentProps) {
   const contactLines = [
+    company.address,
     company.phone && `Tel: ${company.phone}`,
     company.email && `Email: ${company.email}`,
     company.website,
-    company.registrationNumber && `RC: ${company.registrationNumber}`,
     company.vatNumber && `VAT No: ${company.vatNumber}`,
   ].filter(Boolean);
 
   return (
-    <article className="mx-auto flex w-full max-w-3xl flex-col gap-6 border border-brand-espresso/10 bg-surface-white p-6 text-brand-black sm:p-10 print:max-w-none print:border-0 print:p-0">
-      <header className="flex flex-wrap items-start justify-between gap-6 border-b border-brand-black pb-4 print:flex-nowrap">
-        <div>
-          <div aria-hidden className="inline-flex flex-col items-end">
-            <span className="flex items-baseline text-3xl leading-none font-bold text-brand-orange italic">
-              <Image src="/brand/desires-d.png" alt="" width={111} height={66} loading="eager" className="h-7 w-auto" />
-              esires
-            </span>
-            <span className="text-xs font-medium text-brand-orange">Investment Limited</span>
-          </div>
-          <p className="mt-2 text-xl font-bold">{company.companyName}</p>
-          {company.tagline && <p className="text-sm font-medium">{company.tagline}</p>}
+    <article
+      className={`mx-auto w-full max-w-[8.5in] border border-brand-espresso/10 bg-surface-white p-5 leading-snug text-brand-black sm:px-[0.62in] sm:py-[0.55in] print:max-w-none print:border-0 print:p-0 ${className}`}
+    >
+      <header className="grid items-start gap-4 border-b border-brand-black/20 pb-3.5 max-md:justify-items-center max-md:text-center md:grid-cols-[0.8in_1fr_1.95in] print:grid-cols-[0.8in_1fr_1.95in]">
+        <Image
+          src="/brand/desires-mark.png"
+          alt=""
+          width={176}
+          height={176}
+          loading="eager"
+          className="size-[0.72in] print:[print-color-adjust:exact]"
+        />
+        <div className="text-center font-bold">
+          <p className="text-[16pt] leading-tight uppercase">{company.companyName}</p>
+          {company.tagline && <p className="mt-2 text-[12pt] uppercase italic">({company.tagline})</p>}
+          {company.registrationNumber && <p className="mt-2 text-[8pt]">RC {company.registrationNumber}</p>}
         </div>
-        <address className="max-w-xs text-xs whitespace-pre-line not-italic">
-          {[company.address, ...contactLines].filter(Boolean).join("\n")}
+        <address className="font-[Arial,sans-serif] text-[7.2pt] font-semibold whitespace-pre-line not-italic">
+          {contactLines.join("\n")}
         </address>
       </header>
-      <h1 className="text-center text-lg font-bold uppercase">{title}</h1>
-      {isVoided && <p className="text-center text-lg font-bold text-status-error uppercase">Voided</p>}
       {children}
     </article>
   );
 }
 
 type DocumentPartyProps = {
-  label: string;
   date: string;
   name: string;
   address: string | null;
   phone: string | null;
+  children?: ReactNode;
 };
 
-export function DocumentParty({ label, date, name, address, phone }: DocumentPartyProps) {
+export function DocumentParty({ date, name, address, phone, children }: DocumentPartyProps) {
   return (
-    <div className="flex items-start justify-between gap-6 text-sm">
-      <div>
-        <p>{label}</p>
-        <p className="font-bold">{name}</p>
-        {address && <p className="whitespace-pre-line">{address}</p>}
-        {phone && <p>{phone}</p>}
-      </div>
-      <p className="whitespace-nowrap">{date}</p>
-    </div>
+    <section className="mt-6 max-w-[4.6in]">
+      <p>{formatLongDate(date)}</p>
+      <p className="mt-1 font-bold">{name}</p>
+      {address && <p className="whitespace-pre-line">{address}</p>}
+      {phone && <p>{phone}</p>}
+      {children}
+    </section>
+  );
+}
+
+type DocumentTitleProps = {
+  title: string;
+  intro: string;
+  isVoided: boolean;
+};
+
+export function DocumentTitle({ title, intro, isVoided }: DocumentTitleProps) {
+  return (
+    <>
+      <h1 className="mt-5 text-center text-[14pt] font-bold uppercase underline">{title}</h1>
+      {isVoided && <p className="my-2 text-center font-bold text-status-error uppercase">Voided</p>}
+      <p className="mt-1 mb-1">{intro}</p>
+    </>
   );
 }

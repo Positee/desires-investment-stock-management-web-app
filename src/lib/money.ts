@@ -8,6 +8,17 @@ const nairaFormatter = new Intl.NumberFormat("en-NG", {
   currency: "NGN",
 });
 
+const documentAmountFormatter = new Intl.NumberFormat("en-NG", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const documentPriceFormatter = new Intl.NumberFormat("en-NG", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  trailingZeroDisplay: "stripIfInteger",
+});
+
 export function parseNairaToKobo(input: string): number | null {
   const amount = input.replaceAll(",", "").trim();
   if (!NAIRA_AMOUNT_PATTERN.test(amount)) return null;
@@ -28,6 +39,14 @@ export function parsePercentToBasisPoints(input: string): number | null {
 
 export function formatKobo(kobo: number) {
   return nairaFormatter.format(koboToNaira(kobo));
+}
+
+export function formatDocumentAmount(kobo: number) {
+  return documentAmountFormatter.format(koboToNaira(kobo));
+}
+
+export function formatDocumentPrice(kobo: number) {
+  return documentPriceFormatter.format(koboToNaira(kobo));
 }
 
 export function koboToNaira(kobo: number) {

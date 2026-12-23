@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { AttentionLine } from "@/components/attention-line";
 import { PrintButton } from "@/components/print-button";
 import {
   DocumentParty,
   documentCellClasses,
+  documentIndexHeaderClasses,
   documentNumberCellClasses,
   documentTableClasses,
+  DocumentTitle,
   PrintDocument,
 } from "@/components/print-document";
-import { formatIsoDate } from "@/lib/dates";
-import { formatBasisPoints, formatKobo } from "@/lib/money";
-import { formatQuantity } from "@/lib/products";
-import { formatSaleNumber } from "@/lib/sales";
+import { COMPANY_SLOGAN, DOCUMENT_SIGNATORY } from "@/lib/company";
+import { formatBasisPoints, formatDocumentAmount, formatDocumentPrice } from "@/lib/money";
+import { formatReceiptNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getCompanyDetails } from "../../../settings/company/queries";
 import { getSale } from "../../queries";
@@ -30,16 +32,11 @@ export default async function ReceiptPage({ params }: PageProps<"/sales/[id]/rec
   const [sale, company] = await Promise.all([getSale(saleId), getCompanyDetails()]);
   if (!sale) notFound();
 
+  const totalQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
   const totals = [
-    ...(sale.discountKobo > 0
-      ? [
-          { label: "Subtotal", value: formatKobo(sale.subtotalKobo) },
-          { label: `Discount (${formatBasisPoints(sale.discountBasisPoints)})`, value: `−${formatKobo(sale.discountKobo)}` },
-        ]
-      : []),
-    { label: "Total", value: formatKobo(sale.totalKobo) },
-    { label: "Amount paid", value: formatKobo(sale.amountPaidKobo) },
-    { label: "Amount due", value: formatKobo(sale.amountDueKobo) },
+    { label: "Total", value: formatDocumentAmount(sale.totalKobo) },
+    { label: "Amount paid", value: formatDocumentAmount(sale.amountPaidKobo) },
+    { label: "Amount due", value: formatDocumentAmount(sale.amountDueKobo) },
   ];
 
   return (
@@ -55,47 +52,75 @@ export default async function ReceiptPage({ params }: PageProps<"/sales/[id]/rec
         <PrintButton />
       </div>
 
-      <PrintDocument
-        company={company}
-        title={`Sales receipt ${formatSaleNumber(sale.id)}`}
-        isVoided={sale.status === "voided"}
-      >
+      <PrintDocument company={company}>
         <DocumentParty
-          label="Sold to"
-          date={formatIsoDate(sale.saleDate)}
+          date={sale.saleDate}
           name={sale.customerName}
           address={sale.customerAddress}
           phone={sale.customerPhone}
+        >
+          <AttentionLine />
+        </DocumentParty>
+        <DocumentTitle
+          title={`Receipt No: ${formatReceiptNumber(sale.saleDate, sale.dailySequence)}`}
+          intro="Sales receipt for the products listed below."
+          isVoided={sale.status === "voided"}
         />
-        <table className={documentTableClasses}>
-          <thead>
-            <tr>
-              <th scope="col" className={documentCellClasses}>S/N</th>
-              <th scope="col" className={documentCellClasses}>Product</th>
-              <th scope="col" className={documentNumberCellClasses}>Unit price</th>
-              <th scope="col" className={documentNumberCellClasses}>Quantity</th>
-              <th scope="col" className={documentNumberCellClasses}>Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sale.items.map((item, index) => (
-              <tr key={item.id} className="break-inside-avoid">
-                <td className={documentCellClasses}>{index + 1}</td>
-                <td className={documentCellClasses}>{item.productName}</td>
-                <td className={documentNumberCellClasses}>{formatKobo(item.unitPriceKobo)}</td>
-                <td className={documentNumberCellClasses}>{formatQuantity(item.quantity, item.packageType)}</td>
-                <td className={documentNumberCellClasses}>{formatKobo(item.lineTotalKobo)}</td>
+        <div className="overflow-x-auto print:overflow-visible">
+          <table className={documentTableClasses}>
+            <thead>
+              <tr>
+                <th scope="col" className={documentIndexHeaderClasses}>S/N</th>
+                <th scope="col" className={documentCellClasses}>Product</th>
+                <th scope="col" className={documentNumberCellClasses}>Price (₦)</th>
+                <th scope="col" className={documentNumberCellClasses}>Qty</th>
+                <th scope="col" className={documentNumberCellClasses}>Ext-Price (₦)</th>
               </tr>
-            ))}
-            {totals.map((total) => (
-              <tr key={total.label} className="break-inside-avoid font-bold">
-                <th scope="row" colSpan={4} className={documentNumberCellClasses}>{total.label}</th>
-                <td className={documentNumberCellClasses}>{total.value}</td>
+            </thead>
+            <tbody>
+              {sale.items.map((item, index) => (
+                <tr key={item.id}>
+                  <td className={documentNumberCellClasses}>{index + 1}</td>
+                  <td className={documentCellClasses}>{item.productName}</td>
+                  <td className={documentNumberCellClasses}>{formatDocumentPrice(item.unitPriceKobo)}</td>
+                  <td className={documentNumberCellClasses}>{item.quantity.toLocaleString("en-NG")}</td>
+                  <td className={documentNumberCellClasses}>{formatDocumentAmount(item.lineTotalKobo)}</td>
+                </tr>
+              ))}
+              <tr className="font-bold">
+                <td className={documentCellClasses} />
+                <td className={`${documentCellClasses} text-center`}>Feed Totals</td>
+                <td className={documentCellClasses} />
+                <td className={documentNumberCellClasses}>{totalQuantity.toLocaleString("en-NG")}</td>
+                <td className={documentNumberCellClasses}>{formatDocumentAmount(sale.subtotalKobo)}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="text-sm">Served by {sale.recordedBy}. Thank you for your business.</p>
+              {sale.discountKobo > 0 && (
+                <tr>
+                  <td className={documentCellClasses} />
+                  <td className={documentCellClasses}>Discount ({formatBasisPoints(sale.discountBasisPoints)})</td>
+                  <td className={documentCellClasses} />
+                  <td className={documentCellClasses} />
+                  <td className={documentNumberCellClasses}>−{formatDocumentAmount(sale.discountKobo)}</td>
+                </tr>
+              )}
+              {totals.map((total) => (
+                <tr key={total.label}>
+                  <th scope="row" colSpan={4} className={documentNumberCellClasses}>{total.label}</th>
+                  <td className={`${documentNumberCellClasses} md:text-[12pt] print:text-[12pt]`}>{total.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-5">Thank you for your business!</p>
+        <div className="mt-6 break-inside-avoid">
+          <p className="font-bold">{DOCUMENT_SIGNATORY.initials}</p>
+          <p>{DOCUMENT_SIGNATORY.name}</p>
+          <p>
+            {DOCUMENT_SIGNATORY.role} ({DOCUMENT_SIGNATORY.phone})
+          </p>
+        </div>
+        <p className="mt-16 text-center text-[9pt] italic">… {COMPANY_SLOGAN}</p>
       </PrintDocument>
     </div>
   );
