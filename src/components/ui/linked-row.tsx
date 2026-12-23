@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
+import { tableRowClasses } from "./table-styles";
 
 type LinkedRowProps = {
   href: string;
@@ -18,7 +19,7 @@ export function LinkedRow({ href, children }: LinkedRowProps) {
   }
 
   return (
-    <tr onClick={openRecord} className="cursor-pointer transition-colors hover:bg-surface-cream">
+    <tr onClick={openRecord} className={`${tableRowClasses} cursor-pointer transition-colors hover:bg-surface-cream`}>
       {children}
     </tr>
   );

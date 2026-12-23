@@ -27,6 +27,14 @@ export function getProductOptions() {
     .orderBy(asc(products.name));
 }
 
+export function getActiveProductNames() {
+  return db
+    .select({ id: products.id, name: products.name })
+    .from(products)
+    .where(isNull(products.archivedAt))
+    .orderBy(asc(products.name));
+}
+
 export function getInventory() {
   return db
     .select({

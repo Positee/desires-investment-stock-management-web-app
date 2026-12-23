@@ -3,12 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import {
-  cellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
+  tableRowClasses,
   tableWrapperClasses,
+  tableFootClasses,
+  tableFootRowClasses,
 } from "@/components/ui/table-styles";
 import { formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
 import { formatBasisPoints, formatKobo } from "@/lib/money";
@@ -23,7 +27,7 @@ export const instant = false;
 
 const linkClasses =
   "rounded-md text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
-const totalsLabelClasses = "px-4 py-2 text-right text-brand-brown";
+const totalsLabelClasses = "px-4 py-2 text-right text-brand-brown max-md:text-left";
 
 export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
   await getCurrentUser();
@@ -107,7 +111,7 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
             Items
           </h2>
           <div className={tableWrapperClasses}>
-            <table className="w-full min-w-xl text-left text-sm">
+            <table className={`${tableClasses} md:min-w-xl`}>
               <thead className={tableHeadClasses}>
                 <tr>
                   <th scope="col" className={headerCellClasses}>Product</th>
@@ -118,29 +122,29 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
               </thead>
               <tbody className={tableBodyClasses}>
                 {sale.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className={cellClasses}>
+                  <tr key={item.id} className={tableRowClasses}>
+                    <td className={primaryCellClasses}>
                       <Link href={`/products/${item.productId}`} className={`font-medium ${linkClasses}`}>
                         {item.productName}
                       </Link>
                       <span className="block text-xs text-brand-brown">{formatProductCode(item.productId)}</span>
                     </td>
-                    <td className={`${numberCellClasses} whitespace-nowrap`}>
+                    <td data-label="Quantity" className={`${numberCellClasses} whitespace-nowrap`}>
                       {formatQuantity(item.quantity, item.packageType)}
                     </td>
-                    <td className={numberCellClasses}>{formatKobo(item.unitPriceKobo)}</td>
-                    <td className={`${numberCellClasses} font-medium`}>{formatKobo(item.lineTotalKobo)}</td>
+                    <td data-label="Unit price" className={numberCellClasses}>{formatKobo(item.unitPriceKobo)}</td>
+                    <td data-label="Amount" className={`${numberCellClasses} font-medium`}>{formatKobo(item.lineTotalKobo)}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="border-t border-brand-espresso/10 tabular-nums">
-                <tr>
+              <tfoot className={tableFootClasses}>
+                <tr className={tableFootRowClasses}>
                   <th scope="row" colSpan={3} className={`${totalsLabelClasses} pt-3 font-normal`}>
                     Subtotal
                   </th>
                   <td className="px-4 pt-3 pb-2 text-right">{formatKobo(sale.subtotalKobo)}</td>
                 </tr>
-                <tr>
+                <tr className={tableFootRowClasses}>
                   <th scope="row" colSpan={3} className={`${totalsLabelClasses} font-normal`}>
                     Discount{sale.discountBasisPoints > 0 && ` (${formatBasisPoints(sale.discountBasisPoints)})`}
                   </th>
@@ -148,7 +152,7 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                     {sale.discountBasisPoints > 0 ? `−${formatKobo(sale.discountKobo)}` : "—"}
                   </td>
                 </tr>
-                <tr>
+                <tr className={tableFootRowClasses}>
                   <th scope="row" colSpan={3} className={`${totalsLabelClasses} pb-3 font-medium text-brand-espresso`}>
                     Total
                   </th>

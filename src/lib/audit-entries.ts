@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = {
   purchaseCreated: "purchase.created",
   saleCreated: "sale.created",
   supplierCreated: "supplier.created",
+  supplierUpdated: "supplier.updated",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -141,6 +142,33 @@ const customerUpdatedChanges = z
   })
   .partial();
 
+const supplierContact = z.object({
+  name: z.string(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+});
+
+const supplierCreatedChanges = contactChanges.extend({
+  description: z.string().nullish(),
+  email: z.string().nullish(),
+  notes: z.string().nullish(),
+  contacts: z.array(supplierContact).optional(),
+  productIds: z.array(id).optional(),
+});
+
+const supplierUpdatedChanges = z
+  .object({
+    name: changeOf(z.string()),
+    description: changeOf(z.string().nullable()),
+    phone: changeOf(z.string().nullable()),
+    email: changeOf(z.string().nullable()),
+    address: changeOf(z.string().nullable()),
+    notes: changeOf(z.string().nullable()),
+    contacts: changeOf(z.array(supplierContact)),
+    productIds: changeOf(z.array(id)),
+  })
+  .partial();
+
 const categoryChanges = z.object({ name: z.string() });
 
 type ParsedAuditEntry =
@@ -151,7 +179,8 @@ type ParsedAuditEntry =
   | { action: typeof AUDIT_ACTIONS.productArchived | typeof AUDIT_ACTIONS.productRestored; entityId: number }
   | { action: typeof AUDIT_ACTIONS.customerCreated; entityId: number; changes: z.infer<typeof customerCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.customerUpdated; entityId: number; changes: z.infer<typeof customerUpdatedChanges> }
-  | { action: typeof AUDIT_ACTIONS.supplierCreated; entityId: number; changes: z.infer<typeof contactChanges> }
+  | { action: typeof AUDIT_ACTIONS.supplierCreated; entityId: number; changes: z.infer<typeof supplierCreatedChanges> }
+  | { action: typeof AUDIT_ACTIONS.supplierUpdated; entityId: number; changes: z.infer<typeof supplierUpdatedChanges> }
   | { action: typeof AUDIT_ACTIONS.categoryCreated; entityId: number; changes: z.infer<typeof categoryChanges> }
   | { action: "unreadable"; storedAction: string; entityId: string; changes: unknown };
 
@@ -164,7 +193,8 @@ const CHANGE_SCHEMAS = {
   [AUDIT_ACTIONS.productRestored]: z.unknown(),
   [AUDIT_ACTIONS.customerCreated]: customerCreatedChanges,
   [AUDIT_ACTIONS.customerUpdated]: customerUpdatedChanges,
-  [AUDIT_ACTIONS.supplierCreated]: contactChanges,
+  [AUDIT_ACTIONS.supplierCreated]: supplierCreatedChanges,
+  [AUDIT_ACTIONS.supplierUpdated]: supplierUpdatedChanges,
   [AUDIT_ACTIONS.categoryCreated]: categoryChanges,
 } satisfies Record<AuditAction, z.ZodType>;
 
@@ -184,6 +214,15 @@ const CUSTOMER_FIELD_LABELS = {
   customerType: "Type",
   address: "Address",
   creditLimitKobo: "Credit limit",
+  notes: "Notes",
+} as const;
+
+const SUPPLIER_FIELD_LABELS = {
+  name: "Name",
+  description: "What they do",
+  phone: "Phone",
+  email: "Email",
+  address: "Address",
   notes: "Notes",
 } as const;
 
@@ -236,6 +275,15 @@ export function collectAuditReferences(entries: ParsedAuditEntry[]): AuditRefere
         break;
       case AUDIT_ACTIONS.customerUpdated:
         references.customerIds.add(entry.entityId);
+        break;
+      case AUDIT_ACTIONS.supplierCreated:
+        references.supplierIds.add(entry.entityId);
+        entry.changes.productIds?.forEach((productId) => references.productIds.add(productId));
+        break;
+      case AUDIT_ACTIONS.supplierUpdated:
+        references.supplierIds.add(entry.entityId);
+        entry.changes.productIds?.from.forEach((productId) => references.productIds.add(productId));
+        entry.changes.productIds?.to.forEach((productId) => references.productIds.add(productId));
         break;
     }
   }
@@ -320,6 +368,37 @@ function customerLink(customerId: number, names: AuditNames, fallbackName?: stri
     label: names.customers.get(customerId) ?? fallbackName ?? `Customer ${customerId}`,
     href: `/customers/${customerId}`,
   };
+}
+
+function supplierLink(supplierId: number, names: AuditNames, fallbackName?: string) {
+  return {
+    label: names.suppliers.get(supplierId) ?? fallbackName ?? `Supplier ${supplierId}`,
+    href: `/suppliers/${supplierId}`,
+  };
+}
+
+function formatContact(contact: z.infer<typeof supplierContact>) {
+  return [contact.name, contact.phone, contact.email].filter(Boolean).join(" · ");
+}
+
+function formatContactList(contacts: z.infer<typeof supplierContact>[]) {
+  return contacts.length === 0 ? NONE : contacts.map(formatContact).join("; ");
+}
+
+function describeProductListChange({ from, to }: { from: number[]; to: number[] }, names: AuditNames) {
+  const productName = (productId: number) => productLink(productId, names).label;
+  const added = to.filter((productId) => !from.includes(productId)).map(productName);
+  const removed = from.filter((productId) => !to.includes(productId)).map(productName);
+  return [
+    added.length > 0 ? `Added ${listInSentence(added)}` : null,
+    removed.length > 0 ? `Removed ${listInSentence(removed)}` : null,
+  ]
+    .filter(Boolean)
+    .join(". ");
+}
+
+function formatSupplierField(_field: keyof typeof SUPPLIER_FIELD_LABELS, value: string | number | null) {
+  return value === null || value === "" ? NONE : String(value);
 }
 
 function formatProductField(
@@ -451,17 +530,40 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
 
     case AUDIT_ACTIONS.supplierCreated: {
       const { changes } = entry;
+      const contacts = changes.contacts ?? [];
+      const productIds = changes.productIds ?? [];
       return {
         activity: "Supplier added",
-        record: { label: changes.name },
-        summary: changes.phone ?? "No phone number",
+        record: supplierLink(entry.entityId, names, changes.name),
+        summary: [changes.description, changes.phone ?? "No phone number"].filter(Boolean).join(" · "),
         details: [
           { label: "Name", value: changes.name },
+          { label: "What they do", value: changes.description ?? NONE },
           { label: "Phone", value: changes.phone ?? NONE },
+          { label: "Email", value: changes.email ?? NONE },
           { label: "Address", value: changes.address ?? NONE },
+          { label: "Notes", value: changes.notes ?? NONE },
         ],
-        lines: [],
+        lines: [
+          ...contacts.map((contact) => `Contact: ${formatContact(contact)}`),
+          ...productIds.map((productId) => `Offers: ${productLink(productId, names).label}`),
+        ],
       };
+    }
+
+    case AUDIT_ACTIONS.supplierUpdated: {
+      const { contacts, productIds, ...fieldChanges } = entry.changes;
+      const details = describeFieldChanges(fieldChanges, SUPPLIER_FIELD_LABELS, formatSupplierField);
+      if (contacts) {
+        details.push({
+          label: "Contacts",
+          value: `${formatContactList(contacts.from)} → ${formatContactList(contacts.to)}`,
+        });
+      }
+      if (productIds) {
+        details.push({ label: "Products offered", value: describeProductListChange(productIds, names) });
+      }
+      return editView("Supplier edited", supplierLink(entry.entityId, names), details);
     }
 
     case AUDIT_ACTIONS.categoryCreated:

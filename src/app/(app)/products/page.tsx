@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Form from "next/form";
-import Image from "next/image";
 import Link from "next/link";
-import { Package, Plus, Search, SearchX } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Package, Plus, SearchX } from "lucide-react";
+import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
+import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
@@ -12,8 +11,11 @@ import {
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
+  tableRowClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
 import { TextField } from "@/components/ui/text-field";
@@ -23,10 +25,10 @@ import {
   formatProductCode,
   formatQuantity,
   PRODUCT_STATUSES,
-  productPictureUrl,
   type ProductStatus,
 } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
+import { ProductThumbnail } from "./product-thumbnail";
 import { getCategoryOptions, getProductsPage, PRODUCTS_PAGE_SIZE } from "./queries";
 import { StockStatusBadge } from "./stock-status-badge";
 
@@ -75,9 +77,9 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         }
       />
 
-      <Form
+      <AutoSubmitForm
         action="/products"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_14rem_11rem_auto] lg:items-start"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_14rem_11rem] lg:items-start"
       >
         <TextField
           id="products-search"
@@ -85,6 +87,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           label="Search"
           type="search"
           placeholder="Name or code, like PRD-0001"
+          enterKeyHint="search"
           defaultValue={search}
         />
         <SelectField id="products-category" name="category" label="Category" defaultValue={categoryId ?? ""}>
@@ -99,11 +102,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           <option value="active">Active</option>
           <option value="archived">Archived</option>
         </SelectField>
-        <Button type="submit" variant="secondary" className="h-14">
-          <Search className="size-5" aria-hidden />
-          Search
-        </Button>
-      </Form>
+      </AutoSubmitForm>
 
       {rows.length === 0 && totalProducts > 0 ? (
         <EmptyState
@@ -128,7 +127,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-4xl text-left text-sm">
+          <table className={`${tableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Product</th>
@@ -144,41 +143,28 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
             </thead>
             <tbody className={tableBodyClasses}>
               {rows.map((product) => (
-                <tr key={product.id}>
-                  <td className={cellClasses}>
+                <tr key={product.id} className={tableRowClasses}>
+                  <td className={primaryCellClasses}>
                     <Link
                       href={`/products/${product.id}`}
                       className="flex items-center gap-3 rounded-md font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
                     >
-                      <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-cream">
-                        {product.pictureUpdatedAt ? (
-                          <Image
-                            src={productPictureUrl(product.id, product.pictureUpdatedAt)}
-                            alt=""
-                            fill
-                            unoptimized
-                            sizes="2.5rem"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <Package className="size-5 text-brand-espresso/30" aria-hidden />
-                        )}
-                      </span>
+                      <ProductThumbnail productId={product.id} pictureUpdatedAt={product.pictureUpdatedAt} size="small" />
                       {product.name}
                     </Link>
                   </td>
-                  <td className={`${cellClasses} whitespace-nowrap text-brand-brown`}>
+                  <td data-label="Code" className={`${cellClasses} whitespace-nowrap text-brand-brown`}>
                     {formatProductCode(product.id)}
                   </td>
-                  <td className={cellClasses}>{product.categoryName ?? "—"}</td>
-                  <td className={numberCellClasses}>
+                  <td data-label="Category" className={cellClasses}>{product.categoryName ?? "—"}</td>
+                  <td data-label="In stock" className={numberCellClasses}>
                     {formatQuantity(product.stockQuantity, product.packageType)}
                   </td>
                   {canSeeCost && (
-                    <td className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
+                    <td data-label="Cost price" className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
                   )}
-                  <td className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
-                  <td className={cellClasses}>
+                  <td data-label="Selling price" className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
+                  <td data-label="Status" className={cellClasses}>
                     <StockStatusBadge
                       stockQuantity={product.stockQuantity}
                       isArchived={product.archivedAt !== null}

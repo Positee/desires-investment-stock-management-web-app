@@ -1,8 +1,38 @@
 import { z } from "zod";
+import { EMAIL_MAX_LENGTH, normalizePhone } from "./customers";
 import { businessToday } from "./dates";
 import { parseNairaToKobo } from "./money";
 
 const MAX_LINE_QUANTITY = 1_000_000;
+
+export const optionalText = (maxLength: number, label: string) =>
+  z
+    .string()
+    .trim()
+    .max(maxLength, `Keep the ${label} under ${maxLength} characters.`)
+    .optional()
+    .transform((value) => value || null);
+
+export const optionalEmail = z
+  .string()
+  .trim()
+  .max(EMAIL_MAX_LENGTH)
+  .refine((value) => !value || z.email().safeParse(value).success, "Enter an email like name@example.com.")
+  .optional()
+  .transform((value) => value || null);
+
+export const optionalPhone = z
+  .string()
+  .optional()
+  .transform((value, context) => {
+    if (!value?.trim()) return null;
+    const phone = normalizePhone(value);
+    if (!phone) {
+      context.addIssue({ code: "custom", message: "Enter a phone number like 0803 123 4567, or leave it empty." });
+      return z.NEVER;
+    }
+    return phone;
+  });
 
 export const nairaAmount = (message: string) =>
   z.string().transform((value, context) => {

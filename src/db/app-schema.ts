@@ -213,13 +213,49 @@ export const auditLogs = pgTable(
 export const suppliers = pgTable("suppliers", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   name: text("name").notNull(),
+  description: text("description"),
   phone: text("phone"),
+  email: text("email"),
   address: text("address"),
+  notes: text("notes"),
   createdById: text("created_by_id")
     .notNull()
     .references(() => user.id),
   ...timestamps,
 });
+
+export const supplierContacts = pgTable(
+  "supplier_contacts",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    email: text("email"),
+    ...timestamps,
+  },
+  (table) => [index("supplier_contacts_supplier_id_idx").on(table.supplierId)],
+);
+
+export const supplierProducts = pgTable(
+  "supplier_products",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    ...timestamps,
+  },
+  (table) => [
+    unique("supplier_products_supplier_id_product_id_unique").on(table.supplierId, table.productId),
+    index("supplier_products_product_id_idx").on(table.productId),
+  ],
+);
 
 export const purchases = pgTable(
   "purchases",

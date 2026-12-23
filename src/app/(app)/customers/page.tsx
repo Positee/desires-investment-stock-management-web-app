@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
-import { Plus, Search, SearchX, Users } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Plus, SearchX, Users } from "lucide-react";
+import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
+import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LinkedRow } from "@/components/ui/linked-row";
 import { PageHeader } from "@/components/ui/page-header";
@@ -13,8 +13,10 @@ import {
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   rowLinkClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
@@ -64,13 +66,14 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         }
       />
 
-      <Form action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem_auto] sm:items-start">
+      <AutoSubmitForm action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem] sm:items-start">
         <TextField
           id="customers-search"
           name="q"
           label="Search"
           type="search"
           placeholder="Name, phone or email"
+          enterKeyHint="search"
           defaultValue={search}
         />
         <SelectField id="customers-type" name="type" label="Type" defaultValue={customerType ?? ""}>
@@ -81,11 +84,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             </option>
           ))}
         </SelectField>
-        <Button type="submit" variant="secondary" className="h-14">
-          <Search className="size-5" aria-hidden />
-          Search
-        </Button>
-      </Form>
+      </AutoSubmitForm>
 
       {rows.length === 0 && totalCustomers > 0 ? (
         <EmptyState
@@ -110,7 +109,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-4xl text-left text-sm">
+          <table className={`${tableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Customer</th>
@@ -128,23 +127,25 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                   customer.creditLimitKobo !== null && customer.outstandingKobo > customer.creditLimitKobo;
                 return (
                   <LinkedRow key={customer.id} href={`/customers/${customer.id}`}>
-                    <td className={cellClasses}>
+                    <td className={primaryCellClasses}>
                       <Link href={`/customers/${customer.id}`} className={`font-medium ${rowLinkClasses}`}>
                         {customer.name}
                       </Link>
                       {customer.email && <p className="text-brand-brown">{customer.email}</p>}
                     </td>
-                    <td className={cellClasses}>
+                    <td data-label="Type" className={cellClasses}>
                       <CustomerTypeBadge customerType={customer.customerType} />
                     </td>
-                    <td className={`${cellClasses} whitespace-nowrap`}>{customer.phone ?? "—"}</td>
-                    <td className={numberCellClasses}>{customer.saleCount}</td>
-                    <td className={numberCellClasses}>{formatKobo(customer.totalBoughtKobo)}</td>
-                    <td className={amountDueCellClasses(customer.outstandingKobo)}>
-                      {customer.outstandingKobo > 0 ? formatKobo(customer.outstandingKobo) : "—"}
-                      {isOverLimit && <p className="text-xs text-status-warning">Over credit limit</p>}
+                    <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>{customer.phone ?? "—"}</td>
+                    <td data-label="Sales" className={numberCellClasses}>{customer.saleCount}</td>
+                    <td data-label="Total bought" className={numberCellClasses}>{formatKobo(customer.totalBoughtKobo)}</td>
+                    <td data-label="Owes" className={amountDueCellClasses(customer.outstandingKobo)}>
+                      <span>
+                        {customer.outstandingKobo > 0 ? formatKobo(customer.outstandingKobo) : "—"}
+                        {isOverLimit && <span className="block text-xs text-status-warning">Over credit limit</span>}
+                      </span>
                     </td>
-                    <td className={`${cellClasses} whitespace-nowrap`}>
+                    <td data-label="Last sale" className={`${cellClasses} whitespace-nowrap`}>
                       {customer.lastSaleDate ? formatIsoDate(customer.lastSaleDate) : "Never"}
                     </td>
                   </LinkedRow>

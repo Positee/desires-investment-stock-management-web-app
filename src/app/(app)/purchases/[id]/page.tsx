@@ -3,12 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import {
-  cellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
+  tableRowClasses,
   tableWrapperClasses,
+  tableFootClasses,
+  tableFootRowClasses,
 } from "@/components/ui/table-styles";
 import { formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
@@ -53,7 +57,10 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
         )}
         <h1 className="font-heading text-3xl text-brand-espresso">{formatPurchaseReference(purchase.id)}</h1>
         <p className="text-brand-brown">
-          {formatIsoDate(purchase.purchaseDate)} · {purchase.supplierName}
+          {formatIsoDate(purchase.purchaseDate)} ·{" "}
+          <Link href={`/suppliers/${purchase.supplierId}`} className={linkClasses}>
+            {purchase.supplierName}
+          </Link>
         </p>
       </header>
 
@@ -86,7 +93,11 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
             </div>
             <div>
               <dt className="text-sm text-brand-brown">Supplier</dt>
-              <dd className="font-medium">{purchase.supplierName}</dd>
+              <dd className="font-medium">
+                <Link href={`/suppliers/${purchase.supplierId}`} className={linkClasses}>
+                  {purchase.supplierName}
+                </Link>
+              </dd>
             </div>
             <div>
               <dt className="text-sm text-brand-brown">Recorded</dt>
@@ -102,7 +113,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
             Items received
           </h2>
           <div className={tableWrapperClasses}>
-            <table className="w-full min-w-md text-left text-sm">
+            <table className={`${tableClasses} md:min-w-md`}>
               <thead className={tableHeadClasses}>
                 <tr>
                   <th scope="col" className={headerCellClasses}>Product</th>
@@ -111,22 +122,22 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
               </thead>
               <tbody className={tableBodyClasses}>
                 {purchase.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className={cellClasses}>
+                  <tr key={item.id} className={tableRowClasses}>
+                    <td className={primaryCellClasses}>
                       <Link href={`/products/${item.productId}`} className={`font-medium ${linkClasses}`}>
                         {item.productName}
                       </Link>
                       <span className="block text-xs text-brand-brown">{formatProductCode(item.productId)}</span>
                     </td>
-                    <td className={`${numberCellClasses} whitespace-nowrap`}>
+                    <td data-label="Quantity received" className={`${numberCellClasses} whitespace-nowrap`}>
                       {formatQuantity(item.quantity, item.packageType)}
                     </td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="border-t border-brand-espresso/10 tabular-nums">
-                <tr>
-                  <th scope="row" className="px-4 py-3 text-right font-medium text-brand-espresso">
+              <tfoot className={tableFootClasses}>
+                <tr className={tableFootRowClasses}>
+                  <th scope="row" className="px-4 py-3 text-right font-medium text-brand-espresso max-md:text-left">
                     Total cost
                   </th>
                   <td className="px-4 py-3 text-right font-heading text-base">{formatKobo(purchase.totalKobo)}</td>
