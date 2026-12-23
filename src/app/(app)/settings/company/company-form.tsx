@@ -40,7 +40,7 @@ export function CompanyForm({ details }: { details: CompanyDetails }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-8">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
       <fieldset
         disabled={isSaving}
         aria-label="Company details"

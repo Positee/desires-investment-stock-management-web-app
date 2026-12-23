@@ -75,7 +75,7 @@ export function NewAccountForm({ staffWithoutAccounts }: NewAccountFormProps) {
   }
 
   return (
-    <form method="post" onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-6">
+    <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
       <fieldset
         disabled={isSaving}
         aria-labelledby="new-account-heading"

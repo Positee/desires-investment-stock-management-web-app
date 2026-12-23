@@ -42,6 +42,22 @@ body {
   color: var(--color-brand-espresso);
 }
 
+@layer base {
+  fieldset {
+    min-inline-size: 0;
+  }
+
+  input[type="date"] {
+    appearance: none;
+    min-inline-size: 0;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+  }
+}
+
 @media print {
   @page {
     margin: 12mm;
