@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Package, Plus, SearchX } from "lucide-react";
+import { Package, Plus, Printer, SearchX } from "lucide-react";
 import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -70,10 +70,16 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         title="All products"
         description="Your product list, prices and stock levels."
         actions={
-          <ButtonLink href="/products/new">
-            <Plus className="size-5" aria-hidden />
-            Add product
-          </ButtonLink>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/products/price-list" variant="secondary">
+              <Printer className="size-5" aria-hidden />
+              Price list
+            </ButtonLink>
+            <ButtonLink href="/products/new">
+              <Plus className="size-5" aria-hidden />
+              Add product
+            </ButtonLink>
+          </div>
         }
       />
 
@@ -86,7 +92,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           name="q"
           label="Search"
           type="search"
-          placeholder="Name or code, like PRD-0001"
+          placeholder="Name, feed code or PRD-0001"
           enterKeyHint="search"
           defaultValue={search}
         />
@@ -155,6 +161,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                   </td>
                   <td data-label="Code" className={`${cellClasses} whitespace-nowrap text-brand-brown`}>
                     {formatProductCode(product.id)}
+                    {product.feedCode && ` · ${product.feedCode}`}
                   </td>
                   <td data-label="Category" className={cellClasses}>{product.categoryName ?? "—"}</td>
                   <td data-label="In stock" className={numberCellClasses}>

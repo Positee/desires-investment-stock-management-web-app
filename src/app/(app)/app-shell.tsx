@@ -91,7 +91,7 @@ export function AppShell({
       )}
 
       <aside
-        className={`sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-200 lg:block ${isCollapsed ? "w-20" : "w-64"}`}
+        className={`sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-200 lg:block print:hidden ${isCollapsed ? "w-20" : "w-64"}`}
       >
         <SidebarContent
           isSuperAdmin={isSuperAdmin}
@@ -101,7 +101,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-brand-espresso/10 bg-surface-cream px-4 lg:px-10">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-brand-espresso/10 bg-surface-cream px-4 lg:px-10 print:hidden">
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
@@ -124,7 +124,7 @@ export function AppShell({
           </div>
         </header>
         <main className="flex-1">
-          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">{children}</div>
+          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10 print:max-w-none print:p-0">{children}</div>
         </main>
       </div>
     </>

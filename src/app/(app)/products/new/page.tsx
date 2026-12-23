@@ -20,6 +20,7 @@ export default async function NewProductPage() {
         cancelHref="/products"
         initialValues={{
           name: "",
+          feedCode: "",
           description: "",
           categoryId: null,
           packageType: "",

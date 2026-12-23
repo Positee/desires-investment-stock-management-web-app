@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { ChevronRight, Filter, ScrollText, SearchX } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ChevronRight, FileSpreadsheet, Filter, ScrollText, SearchX } from "lucide-react";
+import { PrintButton } from "@/components/print-button";
+import { Button, buttonClasses, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
@@ -25,60 +26,54 @@ import {
   describeAuditEntry,
   parseAuditEntry,
 } from "@/lib/audit-entries";
-import { businessToday, formatBusinessDateTime, parseIsoDate } from "@/lib/dates";
+import { businessToday, formatBusinessDateTime } from "@/lib/dates";
 import { requireSuperAdmin } from "@/lib/session";
+import { auditFilterQuery, isReversedRange, readAuditFilters } from "./filters";
 import { AUDIT_PAGE_SIZE, getAuditActors, getAuditNames, getAuditPage } from "./queries";
 
 export const metadata: Metadata = { title: "Audit log" };
 
 export const instant = false;
 
-function readParam(value: string | string[] | undefined) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
 export default async function AuditLogPage({ searchParams }: PageProps<"/audit">) {
   await requireSuperAdmin();
   const params = await searchParams;
   const actors = await getAuditActors();
 
-  const areaParam = readParam(params.area);
-  const entityType = AUDIT_ENTITY_TYPES.find((type) => type === areaParam) ?? null;
-  const personParam = readParam(params.person);
-  const actorId = actors.some((actor) => actor.id === personParam) ? personParam : null;
-  const from = parseIsoDate(readParam(params.from));
-  const to = parseIsoDate(readParam(params.to));
-  const isRangeReversed = Boolean(from && to && from > to);
+  const filters = readAuditFilters(params, actors);
+  const { entityType, actorId, from, to } = filters;
+  const isRangeReversed = isReversedRange(filters);
   const page = parsePageParam(params.page);
   const isFiltered = Boolean(entityType || actorId || from || to);
+  const filterQuery = auditFilterQuery(filters);
 
-  const { rows, totalEntries } = await getAuditPage({
-    entityType,
-    actorId,
-    from: isRangeReversed ? null : from,
-    to: isRangeReversed ? null : to,
-    page,
-  });
+  const { rows, totalEntries } = await getAuditPage(filters, page);
   const entries = rows.map((row) => ({ ...row, parsed: parseAuditEntry(row) }));
   const names = await getAuditNames(collectAuditReferences(entries.map((entry) => entry.parsed)));
-
-  const filterQuery = {
-    ...(entityType && { area: entityType }),
-    ...(actorId && { person: actorId }),
-    ...(from && { from }),
-    ...(to && { to }),
-  };
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Audit log"
         description="Every change to money, stock, prices and records: who made it and when."
+        actions={
+          <div className="flex flex-wrap gap-3 print:hidden">
+            <PrintButton />
+            <a
+              href={`/api/audit?${new URLSearchParams(filterQuery)}`}
+              download
+              className={buttonClasses("secondary")}
+            >
+              <FileSpreadsheet className="size-5" aria-hidden />
+              Download Excel
+            </a>
+          </div>
+        }
       />
 
       <Form
         action="/audit"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_11rem_11rem_auto] lg:items-start"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_11rem_11rem_auto] lg:items-start print:hidden"
       >
         <SelectField id="audit-area" name="area" label="Area" defaultValue={entityType ?? ""}>
           <option value="">Everything</option>
@@ -141,7 +136,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className={`${tableClasses} md:min-w-4xl`}>
+          <table className={`${tableClasses} md:min-w-4xl print:min-w-0 print:text-xs`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>When</th>

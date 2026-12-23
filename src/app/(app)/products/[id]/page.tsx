@@ -34,6 +34,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
   const isArchived = product.archivedAt !== null;
   const details = [
     { label: "Code", value: formatProductCode(product.id) },
+    { label: "Feed code", value: product.feedCode ?? "None" },
     { label: "Category", value: product.categoryName ?? "No category" },
     { label: "Sold per", value: formatPackageType(product.packageType) },
     { label: "Selling price", value: formatKobo(product.salesPriceKobo) },

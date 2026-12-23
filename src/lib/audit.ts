@@ -11,7 +11,7 @@ type AuditEntry = {
   actorId: string;
   action: AuditAction;
   entityType: AuditEntityType;
-  entityId: number;
+  entityId: number | string;
   changes: Record<string, unknown>;
 };
 

@@ -42,6 +42,8 @@ export async function getSale(saleId: number) {
         saleDate: sales.saleDate,
         customerId: sales.customerId,
         customerName: customers.name,
+        customerPhone: customers.phone,
+        customerAddress: customers.address,
         subtotalKobo: sales.subtotalKobo,
         discountBasisPoints: sales.discountBasisPoints,
         discountKobo: sales.discountKobo,

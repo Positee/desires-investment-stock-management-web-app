@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { COMPANY_SETTINGS_ID } from "../lib/company";
 import { CUSTOMER_TYPES, DEFAULT_CUSTOMER_TYPE } from "../lib/customers";
 import { MAX_PICTURE_BYTES, PACKAGE_TYPES } from "../lib/products";
 import { user } from "./auth-schema";
@@ -76,6 +77,7 @@ export const products = pgTable(
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     name: text("name").notNull(),
+    feedCode: text("feed_code"),
     description: text("description"),
     categoryId: integer("category_id").references(() => categories.id),
     packageType: packageTypeEnum("package_type").notNull(),
@@ -90,6 +92,7 @@ export const products = pgTable(
   },
   (table) => [
     uniqueIndex("products_name_lower_unique").on(sql`lower(${table.name})`),
+    uniqueIndex("products_feed_code_lower_unique").on(sql`lower(${table.feedCode})`),
     index("products_category_id_idx").on(table.categoryId),
     check("products_stock_quantity_non_negative", sql`${table.stockQuantity} >= 0`),
     check("products_purchase_price_non_negative", sql`${table.purchasePriceKobo} >= 0`),
@@ -307,6 +310,45 @@ export const purchaseItems = pgTable(
     index("purchase_items_product_id_idx").on(table.productId),
     check("purchase_items_quantity_positive", sql`${table.quantity} > 0`),
   ],
+);
+
+export const staffRecords = pgTable(
+  "staff_records",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    phone: text("phone").notNull(),
+    secondPhone: text("second_phone"),
+    address: text("address").notNull(),
+    qualification: text("qualification"),
+    dateOfBirth: date("date_of_birth"),
+    guarantorName: text("guarantor_name"),
+    guarantorAddress: text("guarantor_address"),
+    guarantorPhone: text("guarantor_phone"),
+    salaryKobo: kobo("salary_kobo"),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [check("staff_records_salary_non_negative", sql`${table.salaryKobo} >= 0`)],
+);
+
+export const companySettings = pgTable(
+  "company_settings",
+  {
+    id: integer("id").primaryKey(),
+    companyName: text("company_name").notNull(),
+    tagline: text("tagline"),
+    address: text("address"),
+    phone: text("phone"),
+    email: text("email"),
+    website: text("website"),
+    registrationNumber: text("registration_number"),
+    vatNumber: text("vat_number"),
+    ...timestamps,
+  },
+  (table) => [check("company_settings_single_row", sql`${table.id} = ${sql.raw(String(COMPANY_SETTINGS_ID))}`)],
 );
 
 export const tasks = pgTable(
