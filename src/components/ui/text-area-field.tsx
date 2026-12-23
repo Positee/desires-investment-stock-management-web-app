@@ -21,7 +21,7 @@ export function TextAreaField({ id, label, error, hint, className, ...textAreaPr
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? messageId : undefined}
-          className={`${fieldControlClasses({ hasError: Boolean(error) })} h-auto min-h-32 resize-y rounded-3xl py-4`}
+          className={`${fieldControlClasses({ hasError: Boolean(error) })} h-auto min-h-32 resize-y rounded-3xl! py-4`}
           {...textAreaProps}
         />
       </div>

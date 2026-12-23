@@ -22,7 +22,7 @@ export function PaginationNav({ label, basePath, page, pageCount, query }: Pagin
       <p className="text-brand-brown">
         Page {page} of {pageCount}
       </p>
-      <div className="flex gap-2">
+      <div className="flex gap-2 print:hidden">
         {page > 1 && (
           <Link href={pageHref(page - 1)} className={pageLinkClasses}>
             Previous

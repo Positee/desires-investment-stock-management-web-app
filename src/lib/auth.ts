@@ -14,6 +14,11 @@ export const auth = betterAuth({
     enabled: true,
     disableSignUp: true,
   },
+  user: {
+    additionalFields: {
+      phone: { type: "string", required: false, input: false, returned: false },
+    },
+  },
   plugins: [
     username({
       usernameValidator: (value) => USERNAME_PATTERN.test(value),

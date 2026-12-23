@@ -11,12 +11,14 @@
     "db:migrate": "drizzle-kit migrate",
     "auth:schema": "auth generate --config src/lib/auth.ts --output src/db/auth-schema.ts --yes",
     "create-super-admin": "tsx --env-file=.env.local scripts/create-super-admin.ts",
+    "reset-password": "tsx --env-file=.env.local scripts/reset-password.ts",
     "test": "vitest run"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",

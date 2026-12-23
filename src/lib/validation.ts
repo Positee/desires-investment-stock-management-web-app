@@ -34,6 +34,19 @@ export const optionalPhone = z
     return phone;
   });
 
+export const requiredPhone = (missingMessage: string) =>
+  z.string().transform((value, context) => {
+    const phone = normalizePhone(value);
+    if (!phone) {
+      context.addIssue({
+        code: "custom",
+        message: value.trim() ? "Enter a phone number like 0803 123 4567." : missingMessage,
+      });
+      return z.NEVER;
+    }
+    return phone;
+  });
+
 export const nairaAmount = (message: string) =>
   z.string().transform((value, context) => {
     const kobo = parseNairaToKobo(value);
@@ -48,6 +61,9 @@ export const pastOrTodayDate = (label: string) =>
   z.iso
     .date(`Choose the ${label}.`)
     .refine((date) => date <= businessToday(), `The ${label} can't be in the future.`);
+
+export const optionalPastDate = (label: string) =>
+  z.union([z.literal("").transform(() => null), pastOrTodayDate(label)], `Choose a ${label} that isn't in the future.`);
 
 export const productLines = z
   .array(

@@ -50,6 +50,20 @@ export function getInventory() {
     .orderBy(asc(products.name));
 }
 
+export function getPriceList() {
+  return db
+    .select({
+      id: products.id,
+      name: products.name,
+      feedCode: products.feedCode,
+      packageType: products.packageType,
+      salesPriceKobo: products.salesPriceKobo,
+    })
+    .from(products)
+    .where(isNull(products.archivedAt))
+    .orderBy(asc(products.name));
+}
+
 export function getCategoryOptions() {
   return db
     .select({ id: categories.id, name: categories.name })
@@ -58,9 +72,13 @@ export function getCategoryOptions() {
 }
 
 function searchCondition(search: string) {
-  const nameMatch = ilike(products.name, `%${search.replace(/[\\%_]/g, "\\$&")}%`);
+  const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
   const codeId = parseProductCode(search);
-  return codeId ? or(nameMatch, eq(products.id, codeId)) : nameMatch;
+  return or(
+    ilike(products.name, pattern),
+    ilike(products.feedCode, pattern),
+    codeId ? eq(products.id, codeId) : undefined,
+  );
 }
 
 export async function getProductsPage({ search, categoryId, status, page }: ProductsPageFilters) {
@@ -75,6 +93,7 @@ export async function getProductsPage({ search, categoryId, status, page }: Prod
       .select({
         id: products.id,
         name: products.name,
+        feedCode: products.feedCode,
         categoryName: categories.name,
         packageType: products.packageType,
         purchasePriceKobo: products.purchasePriceKobo,
@@ -101,6 +120,7 @@ export async function getProduct(productId: number) {
     .select({
       id: products.id,
       name: products.name,
+      feedCode: products.feedCode,
       description: products.description,
       categoryId: products.categoryId,
       categoryName: categories.name,

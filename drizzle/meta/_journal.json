@@ -57,6 +57,27 @@
       "when": 1798030879769,
       "tag": "0007_supplier_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798057532501,
+      "tag": "0008_staff_company_feed_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798059826422,
+      "tag": "0009_account_phone",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798060471425,
+      "tag": "0010_staff_account_link",
+      "breakpoints": true
     }
   ]
 }
