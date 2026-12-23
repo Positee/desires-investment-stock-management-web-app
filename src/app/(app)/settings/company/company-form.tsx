@@ -3,10 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CheckedTextField, EmailField } from "@/components/ui/checked-text-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import type { CompanyDetails } from "@/lib/company";
+import { findPhoneListProblem } from "@/lib/phone";
 import { saveCompanySettings, type CompanyInput } from "./actions";
 
 export function CompanyForm({ details }: { details: CompanyDetails }) {
@@ -68,20 +70,21 @@ export function CompanyForm({ details }: { details: CompanyDetails }) {
           error={fieldErrors.address}
           className="sm:col-span-2"
         />
-        <TextField
+        <CheckedTextField
           id="company-phone"
+          findProblem={findPhoneListProblem}
+          hint="Separate numbers with commas."
           name="phone"
           label="Phone numbers (optional)"
           defaultValue={details.phone ?? ""}
           error={fieldErrors.phone}
         />
-        <TextField
+        <EmailField
           id="company-email"
           name="email"
           label="Email (optional)"
           defaultValue={details.email ?? ""}
           error={fieldErrors.email}
-          type="email"
         />
         <TextField
           id="company-website"

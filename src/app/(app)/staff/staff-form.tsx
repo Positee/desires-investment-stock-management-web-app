@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { PhoneField } from "@/components/ui/checked-text-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
@@ -73,23 +74,19 @@ export function StaffForm({ initialValues, staffId }: StaffFormProps) {
           startAdornment="₦"
           placeholder="0.00"
         />
-        <TextField
+        <PhoneField
           id="staff-phone"
           name="phone"
           label="Phone number"
           defaultValue={initialValues.phone}
           error={fieldErrors.phone}
-          type="tel"
-          autoComplete="off"
         />
-        <TextField
+        <PhoneField
           id="staff-secondphone"
           name="secondPhone"
           label="Second phone (optional)"
           defaultValue={initialValues.secondPhone}
           error={fieldErrors.secondPhone}
-          type="tel"
-          autoComplete="off"
         />
         <TextField
           id="staff-qualification"
@@ -125,14 +122,12 @@ export function StaffForm({ initialValues, staffId }: StaffFormProps) {
           error={fieldErrors.guarantorName}
           maxLength={STAFF_NAME_MAX_LENGTH}
         />
-        <TextField
+        <PhoneField
           id="staff-guarantorphone"
           name="guarantorPhone"
           label="Guarantor phone (optional)"
           defaultValue={initialValues.guarantorPhone}
           error={fieldErrors.guarantorPhone}
-          type="tel"
-          autoComplete="off"
         />
         <TextAreaField
           id="staff-guarantoraddress"

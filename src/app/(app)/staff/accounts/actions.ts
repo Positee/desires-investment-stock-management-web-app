@@ -9,9 +9,9 @@ import { account, session, staffRecords, user } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { auth, USERNAME_PATTERN } from "@/lib/auth";
-import { EMAIL_MAX_LENGTH } from "@/lib/customers";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
+import { requiredEmail } from "@/lib/validation";
 import { staffInput } from "../staff-input";
 
 const credentials = z.object({
@@ -21,7 +21,7 @@ const credentials = z.object({
     .min(3, "Username must be at least 3 characters.")
     .max(30, "Username must be at most 30 characters.")
     .regex(USERNAME_PATTERN, "Use only letters, numbers, underscores, dots and hyphens."),
-  email: z.string().trim().max(EMAIL_MAX_LENGTH).pipe(z.email("Enter an email like name@example.com.")),
+  email: requiredEmail,
   password: z
     .string()
     .min(8, "Password must be at least 8 characters.")
@@ -74,7 +74,7 @@ export async function createStaffAccount(
       await tx.insert(user).values({
         id: accountId,
         name,
-        email: email.toLowerCase(),
+        email,
         phone,
         username: username.toLowerCase(),
         displayUsername: username,

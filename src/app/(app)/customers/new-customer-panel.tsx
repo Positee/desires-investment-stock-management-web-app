@@ -2,6 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { DEFAULT_CUSTOMER_TYPE } from "@/lib/customers";
@@ -24,6 +25,7 @@ export function NewCustomerPanel({ onCreated, onCancel }: NewCustomerPanelProps)
   async function handleSave() {
     if (isSaving) return;
     setIsSaving(true);
+    setFieldErrors({});
     try {
       const result = await createCustomer({ name, phone, email, customerType });
       if (!result.ok) {
@@ -66,21 +68,16 @@ export function NewCustomerPanel({ onCreated, onCancel }: NewCustomerPanelProps)
         autoFocus
       />
       <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
+        <PhoneField
           id="new-customer-phone"
           label="Phone number"
-          type="tel"
-          autoComplete="off"
-          placeholder="0803 123 4567"
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           error={fieldErrors.phone}
         />
-        <TextField
+        <EmailField
           id="new-customer-email"
           label="Email (optional)"
-          type="email"
-          autoComplete="off"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fieldErrors.email}
