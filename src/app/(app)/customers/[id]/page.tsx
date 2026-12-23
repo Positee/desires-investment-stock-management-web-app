@@ -8,10 +8,13 @@ import { LinkedRow } from "@/components/ui/linked-row";
 import {
   amountDueCellClasses,
   cellClasses,
+  desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   rowLinkClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
@@ -153,7 +156,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             />
           ) : (
             <div className={tableWrapperClasses}>
-              <table className="w-full min-w-xl text-left text-sm">
+              <table className={`${tableClasses} md:min-w-xl`}>
                 <thead className={tableHeadClasses}>
                   <tr>
                     <th scope="col" className={headerCellClasses}>Sale</th>
@@ -167,16 +170,16 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 <tbody className={tableBodyClasses}>
                   {recentSales.map((sale) => (
                     <LinkedRow key={sale.id} href={`/sales/${sale.id}`}>
-                      <td className={`${cellClasses} font-medium whitespace-nowrap`}>
+                      <td className={`${primaryCellClasses} font-medium whitespace-nowrap`}>
                         <Link href={`/sales/${sale.id}`} className={rowLinkClasses}>
                           {formatSaleNumber(sale.id)}
                         </Link>
                       </td>
-                      <td className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
-                      <td className={numberCellClasses}>{sale.itemCount}</td>
-                      <td className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
-                      <td className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
-                      <td className={amountDueCellClasses(sale.amountDueKobo)}>
+                      <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
+                      <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{sale.itemCount}</td>
+                      <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
+                      <td data-label="Paid" className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
+                      <td data-label="Due" className={amountDueCellClasses(sale.amountDueKobo)}>
                         {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
                       </td>
                     </LinkedRow>

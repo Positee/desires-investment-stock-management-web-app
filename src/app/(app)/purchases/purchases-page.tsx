@@ -8,10 +8,13 @@ import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
 import {
   amountDueCellClasses,
   cellClasses,
+  desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   rowLinkClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
@@ -67,7 +70,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-4xl text-left text-sm">
+          <table className={`${tableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Reference</th>
@@ -83,20 +86,20 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
             <tbody className={tableBodyClasses}>
               {rows.map((purchase) => (
                 <LinkedRow key={purchase.id} href={`/purchases/${purchase.id}`}>
-                  <td className={`${cellClasses} font-medium`}>
+                  <td className={`${primaryCellClasses} font-medium`}>
                     <Link href={`/purchases/${purchase.id}`} className={rowLinkClasses}>
                       {formatPurchaseReference(purchase.id)}
                     </Link>
                   </td>
-                  <td className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(purchase.purchaseDate)}</td>
-                  <td className={cellClasses}>{purchase.supplierName}</td>
-                  <td className={numberCellClasses}>{purchase.itemCount}</td>
-                  <td className={`${numberCellClasses} font-medium`}>{formatKobo(purchase.totalKobo)}</td>
-                  <td className={numberCellClasses}>{formatKobo(purchase.amountPaidKobo)}</td>
-                  <td className={amountDueCellClasses(purchase.amountDueKobo)}>
+                  <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(purchase.purchaseDate)}</td>
+                  <td data-label="Supplier" className={cellClasses}>{purchase.supplierName}</td>
+                  <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{purchase.itemCount}</td>
+                  <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(purchase.totalKobo)}</td>
+                  <td data-label="Paid" className={numberCellClasses}>{formatKobo(purchase.amountPaidKobo)}</td>
+                  <td data-label="Due" className={amountDueCellClasses(purchase.amountDueKobo)}>
                     {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
                   </td>
-                  <td className={cellClasses}>{purchase.recordedBy}</td>
+                  <td className={desktopOnlyCellClasses}>{purchase.recordedBy}</td>
                 </LinkedRow>
               ))}
             </tbody>

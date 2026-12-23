@@ -12,8 +12,11 @@ import {
   cellClasses,
   headerCellClasses,
   numberCellClasses,
+  primaryCellClasses,
   tableBodyClasses,
+  tableClasses,
   tableHeadClasses,
+  tableRowClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
 import { TextField } from "@/components/ui/text-field";
@@ -125,7 +128,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className="w-full min-w-4xl text-left text-sm">
+          <table className={`${tableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Product</th>
@@ -141,8 +144,8 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
             </thead>
             <tbody className={tableBodyClasses}>
               {rows.map((product) => (
-                <tr key={product.id}>
-                  <td className={cellClasses}>
+                <tr key={product.id} className={tableRowClasses}>
+                  <td className={primaryCellClasses}>
                     <Link
                       href={`/products/${product.id}`}
                       className="flex items-center gap-3 rounded-md font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
@@ -164,18 +167,18 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                       {product.name}
                     </Link>
                   </td>
-                  <td className={`${cellClasses} whitespace-nowrap text-brand-brown`}>
+                  <td data-label="Code" className={`${cellClasses} whitespace-nowrap text-brand-brown`}>
                     {formatProductCode(product.id)}
                   </td>
-                  <td className={cellClasses}>{product.categoryName ?? "—"}</td>
-                  <td className={numberCellClasses}>
+                  <td data-label="Category" className={cellClasses}>{product.categoryName ?? "—"}</td>
+                  <td data-label="In stock" className={numberCellClasses}>
                     {formatQuantity(product.stockQuantity, product.packageType)}
                   </td>
                   {canSeeCost && (
-                    <td className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
+                    <td data-label="Cost price" className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
                   )}
-                  <td className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
-                  <td className={cellClasses}>
+                  <td data-label="Selling price" className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
+                  <td data-label="Status" className={cellClasses}>
                     <StockStatusBadge
                       stockQuantity={product.stockQuantity}
                       isArchived={product.archivedAt !== null}
