@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CUSTOMER_TYPE_LABELS, CUSTOMER_TYPES, type CustomerType } from "./customers";
 import { formatIsoDate } from "./dates";
-import { formatKobo } from "./money";
+import { formatBasisPoints, formatKobo } from "./money";
 import { formatPackageType, formatProductCode, PACKAGE_TYPES, type PackageType } from "./products";
 import { formatPurchaseReference } from "./purchases";
 import { formatSaleNumber } from "./sales";
@@ -249,10 +249,6 @@ function plural(count: number, word: string) {
 
 function listInSentence(items: string[]) {
   return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
-
-function formatBasisPoints(basisPoints: number) {
-  return `${basisPoints / 100}%`;
 }
 
 function onCredit(amountDueKobo: number) {
