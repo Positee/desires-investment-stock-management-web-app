@@ -64,7 +64,7 @@ export function CustomerForm({ initialValues, cancelHref, canSetCreditLimit, cus
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-8">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
       <fieldset
         disabled={isSaving}
         className="m-0 flex min-w-0 flex-col gap-6 rounded-3xl border border-brand-espresso/10 bg-surface-white p-6 [--field-surface:var(--color-surface-white)] sm:p-8"

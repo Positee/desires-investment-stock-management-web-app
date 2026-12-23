@@ -9,6 +9,7 @@ import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import {
+  FEED_CODE_MAX_LENGTH,
   formatPackageType,
   PACKAGE_TYPES,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
@@ -24,6 +25,7 @@ import { PictureField, type PictureChoice } from "./picture-field";
 
 export type ProductFormValues = {
   name: string;
+  feedCode: string;
   description: string;
   categoryId: number | null;
   packageType: PackageType | "";
@@ -99,6 +101,15 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
             onChange={(event) => setValue("name", event.target.value)}
             error={fieldErrors.name}
             autoFocus={!existingProduct}
+          />
+          <TextField
+            id="product-feed-code"
+            label="Feed code (optional)"
+            maxLength={FEED_CODE_MAX_LENGTH}
+            value={values.feedCode}
+            onChange={(event) => setValue("feedCode", event.target.value)}
+            error={fieldErrors.feedCode}
+            hint="The manufacturer's code, like 101 or 205C. It shows on the price list."
           />
           <div className="grid gap-6 sm:grid-cols-2">
             <CategoryField

@@ -37,7 +37,7 @@ export function TextField({
   );
 
   return (
-    <div className={className}>
+    <div className={`min-w-0 ${className ?? ""}`}>
       <div className="relative">
         <label htmlFor={id} className={fieldLabelClasses}>
           {label}

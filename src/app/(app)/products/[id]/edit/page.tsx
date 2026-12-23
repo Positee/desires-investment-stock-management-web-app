@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatNairaInput } from "@/lib/money";
 import { productPictureUrl } from "@/lib/products";
 import { requireSuperAdmin } from "@/lib/session";
 import { ProductForm } from "../../product-form";
@@ -9,8 +10,6 @@ import { getCategoryOptions, getProduct, hasProductHistory } from "../../queries
 export const metadata: Metadata = { title: "Edit product" };
 
 export const instant = false;
-
-const toNairaInput = (kobo: number) => (kobo / 100).toFixed(2);
 
 export default async function EditProductPage({ params }: PageProps<"/products/[id]/edit">) {
   await requireSuperAdmin();
@@ -38,11 +37,12 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
         }}
         initialValues={{
           name: product.name,
+          feedCode: product.feedCode ?? "",
           description: product.description ?? "",
           categoryId: product.categoryId,
           packageType: product.packageType,
-          purchasePrice: toNairaInput(product.purchasePriceKobo),
-          salesPrice: toNairaInput(product.salesPriceKobo),
+          purchasePrice: formatNairaInput(product.purchasePriceKobo),
+          salesPrice: formatNairaInput(product.salesPriceKobo),
         }}
       />
     </div>

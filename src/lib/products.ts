@@ -8,6 +8,7 @@ export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
 export const PRODUCT_NAME_MAX_LENGTH = 120;
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 1000;
+export const FEED_CODE_MAX_LENGTH = 40;
 export const CATEGORY_NAME_MAX_LENGTH = 60;
 
 export const MAX_PICTURE_BYTES = 500_000;

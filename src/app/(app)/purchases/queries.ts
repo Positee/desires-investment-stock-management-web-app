@@ -41,6 +41,8 @@ export async function getPurchase(purchaseId: number) {
         purchaseDate: purchases.purchaseDate,
         supplierId: purchases.supplierId,
         supplierName: suppliers.name,
+        supplierPhone: suppliers.phone,
+        supplierAddress: suppliers.address,
         totalKobo: purchases.totalKobo,
         amountPaidKobo: purchases.amountPaidKobo,
         amountDueKobo: purchases.amountDueKobo,

@@ -11,13 +11,12 @@ import {
   CUSTOMER_NAME_MAX_LENGTH,
   CUSTOMER_NOTES_MAX_LENGTH,
   CUSTOMER_TYPES,
-  normalizePhone,
   type CustomerType,
 } from "@/lib/customers";
 import { parseNairaToKobo } from "@/lib/money";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
-import { optionalEmail, optionalText } from "@/lib/validation";
+import { optionalEmail, optionalText, requiredPhone } from "@/lib/validation";
 
 const customerInput = z.object({
   name: z
@@ -25,17 +24,7 @@ const customerInput = z.object({
     .trim()
     .min(1, "Enter the customer's name.")
     .max(CUSTOMER_NAME_MAX_LENGTH, `Keep the name under ${CUSTOMER_NAME_MAX_LENGTH} characters.`),
-  phone: z.string().transform((value, context) => {
-    const phone = normalizePhone(value);
-    if (!phone) {
-      context.addIssue({
-        code: "custom",
-        message: value.trim() ? "Enter a phone number like 0803 123 4567." : "Enter the customer's phone number.",
-      });
-      return z.NEVER;
-    }
-    return phone;
-  }),
+  phone: requiredPhone("Enter the customer's phone number."),
   email: optionalEmail,
   customerType: z.enum(CUSTOMER_TYPES, "Choose a customer type."),
   address: optionalText(CUSTOMER_ADDRESS_MAX_LENGTH, "address"),

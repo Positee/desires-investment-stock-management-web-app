@@ -260,3 +260,51 @@ describe("collectAuditReferences for suppliers", () => {
     expect(references.productIds).toEqual(new Set([5, 1, 2]));
   });
 });
+
+describe("staff, account and company entries", () => {
+  it("shows a salary change in naira", () => {
+    const entry = parseAuditEntry({
+      action: "staff.updated",
+      entityId: "3",
+      changes: { salaryKobo: { from: 15_000_000, to: 18_000_000 } },
+    });
+    const view = describeAuditEntry(entry, names);
+
+    expect(view.record).toEqual({ label: "STF-0003", href: "/staff/3/edit" });
+    expect(view.summary).toBe("Salary: ₦150,000.00 → ₦180,000.00");
+  });
+
+  it("reads account entries, whose ids are text", () => {
+    const entry = parseAuditEntry({
+      action: "account.disabled",
+      entityId: "k3JxQ9aZ",
+      changes: { name: "Ade Bello", username: "ade" },
+    });
+
+    expect(entry.entityId).toBe("k3JxQ9aZ");
+    expect(describeAuditEntry(entry, names)).toMatchObject({
+      activity: "Account disabled",
+      record: { label: "Ade Bello (ade)" },
+    });
+  });
+
+  it("shows which staff record a new account belongs to", () => {
+    const entry = parseAuditEntry({
+      action: "account.created",
+      entityId: "k3JxQ9aZ",
+      changes: { name: "Ade Bello", username: "ade", staffId: 3 },
+    });
+
+    expect(describeAuditEntry(entry, names).summary).toBe("STF-0003 · Can sign in as staff");
+  });
+
+  it("names the company fields that changed", () => {
+    const entry = parseAuditEntry({
+      action: "company.updated",
+      entityId: "1",
+      changes: { phone: { from: null, to: "0701 393 3606" }, tagline: { from: "Feeds", to: null } },
+    });
+
+    expect(describeAuditEntry(entry, names).summary).toBe("Changed tagline and phone");
+  });
+});
