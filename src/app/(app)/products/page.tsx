@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { Package, Plus, SearchX } from "lucide-react";
 import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
@@ -26,10 +25,10 @@ import {
   formatProductCode,
   formatQuantity,
   PRODUCT_STATUSES,
-  productPictureUrl,
   type ProductStatus,
 } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
+import { ProductThumbnail } from "./product-thumbnail";
 import { getCategoryOptions, getProductsPage, PRODUCTS_PAGE_SIZE } from "./queries";
 import { StockStatusBadge } from "./stock-status-badge";
 
@@ -150,20 +149,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                       href={`/products/${product.id}`}
                       className="flex items-center gap-3 rounded-md font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
                     >
-                      <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-cream">
-                        {product.pictureUpdatedAt ? (
-                          <Image
-                            src={productPictureUrl(product.id, product.pictureUpdatedAt)}
-                            alt=""
-                            fill
-                            unoptimized
-                            sizes="2.5rem"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <Package className="size-5 text-brand-espresso/30" aria-hidden />
-                        )}
-                      </span>
+                      <ProductThumbnail productId={product.id} pictureUpdatedAt={product.pictureUpdatedAt} size="small" />
                       {product.name}
                     </Link>
                   </td>

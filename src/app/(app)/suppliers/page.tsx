@@ -1,10 +1,144 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Factory, Plus, SearchX } from "lucide-react";
+import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LinkedRow } from "@/components/ui/linked-row";
 import { PageHeader } from "@/components/ui/page-header";
+import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
+import {
+  amountDueCellClasses,
+  cellClasses,
+  headerCellClasses,
+  numberCellClasses,
+  primaryCellClasses,
+  rowLinkClasses,
+  tableBodyClasses,
+  tableClasses,
+  tableHeadClasses,
+  tableWrapperClasses,
+} from "@/components/ui/table-styles";
+import { TextField } from "@/components/ui/text-field";
+import { formatIsoDate } from "@/lib/dates";
+import { formatKobo } from "@/lib/money";
+import { getCurrentUser } from "@/lib/session";
+import { getSuppliersPage, SUPPLIERS_PAGE_SIZE } from "./queries";
 
 export const metadata: Metadata = { title: "Suppliers" };
 
 export const instant = false;
 
-export default function SuppliersPage() {
-  return <PageHeader title="Suppliers" description="Supplier details, representatives and balances." />;
+function readParam(value: string | string[] | undefined) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export default async function SuppliersPage({ searchParams }: PageProps<"/suppliers">) {
+  await getCurrentUser();
+  const params = await searchParams;
+
+  const search = readParam(params.q);
+  const page = parsePageParam(params.page);
+
+  const { rows, totalSuppliers } = await getSuppliersPage({ search, page });
+
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Suppliers"
+        description="Who supplies you, what they supply, how to reach them and what you owe."
+        actions={
+          <ButtonLink href="/suppliers/new">
+            <Plus className="size-5" aria-hidden />
+            Add supplier
+          </ButtonLink>
+        }
+      />
+
+      <AutoSubmitForm action="/suppliers" className="grid max-w-xl gap-4">
+        <TextField
+          id="suppliers-search"
+          name="q"
+          label="Search"
+          type="search"
+          placeholder="Name, what they do, phone, email or contact"
+          enterKeyHint="search"
+          defaultValue={search}
+        />
+      </AutoSubmitForm>
+
+      {rows.length === 0 && totalSuppliers > 0 ? (
+        <EmptyState
+          icon={SearchX}
+          title="No suppliers on this page"
+          description="This page number is past the end of the list."
+          action={<ButtonLink href="/suppliers" variant="secondary">Go to page 1</ButtonLink>}
+        />
+      ) : rows.length === 0 && search ? (
+        <EmptyState
+          icon={SearchX}
+          title="No matching suppliers"
+          description="Try another name, phone number or contact."
+          action={<ButtonLink href="/suppliers" variant="secondary">Clear search</ButtonLink>}
+        />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={Factory}
+          title="No suppliers yet"
+          description="Add a supplier here, or while recording a purchase."
+          action={<ButtonLink href="/suppliers/new">Add supplier</ButtonLink>}
+        />
+      ) : (
+        <div className={tableWrapperClasses}>
+          <table className={`${tableClasses} md:min-w-4xl`}>
+            <thead className={tableHeadClasses}>
+              <tr>
+                <th scope="col" className={headerCellClasses}>Supplier</th>
+                <th scope="col" className={headerCellClasses}>Phone</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Contacts</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Products</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Total supplied</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>You owe</th>
+                <th scope="col" className={headerCellClasses}>Last purchase</th>
+              </tr>
+            </thead>
+            <tbody className={tableBodyClasses}>
+              {rows.map((supplier) => (
+                <LinkedRow key={supplier.id} href={`/suppliers/${supplier.id}`}>
+                  <td className={`${primaryCellClasses} max-w-sm`}>
+                    <Link href={`/suppliers/${supplier.id}`} className={`font-medium ${rowLinkClasses}`}>
+                      {supplier.name}
+                    </Link>
+                    {supplier.description && (
+                      <p className="line-clamp-2 text-sm text-brand-brown">{supplier.description}</p>
+                    )}
+                  </td>
+                  <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>{supplier.phone ?? "—"}</td>
+                  <td data-label="Contacts" className={numberCellClasses}>{supplier.contactCount}</td>
+                  <td data-label="Products" className={numberCellClasses}>{supplier.productCount}</td>
+                  <td data-label="Total supplied" className={numberCellClasses}>
+                    {formatKobo(supplier.totalSuppliedKobo)}
+                  </td>
+                  <td data-label="You owe" className={amountDueCellClasses(supplier.outstandingKobo)}>
+                    {supplier.outstandingKobo > 0 ? formatKobo(supplier.outstandingKobo) : "—"}
+                  </td>
+                  <td data-label="Last purchase" className={`${cellClasses} whitespace-nowrap`}>
+                    {supplier.lastPurchaseDate ? formatIsoDate(supplier.lastPurchaseDate) : "Never"}
+                  </td>
+                </LinkedRow>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <PaginationNav
+        label="Supplier pages"
+        basePath="/suppliers"
+        page={page}
+        pageCount={Math.ceil(totalSuppliers / SUPPLIERS_PAGE_SIZE)}
+        query={search ? { q: search } : {}}
+      />
+    </div>
+  );
 }

@@ -57,7 +57,10 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
         )}
         <h1 className="font-heading text-3xl text-brand-espresso">{formatPurchaseReference(purchase.id)}</h1>
         <p className="text-brand-brown">
-          {formatIsoDate(purchase.purchaseDate)} · {purchase.supplierName}
+          {formatIsoDate(purchase.purchaseDate)} ·{" "}
+          <Link href={`/suppliers/${purchase.supplierId}`} className={linkClasses}>
+            {purchase.supplierName}
+          </Link>
         </p>
       </header>
 
@@ -90,7 +93,11 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
             </div>
             <div>
               <dt className="text-sm text-brand-brown">Supplier</dt>
-              <dd className="font-medium">{purchase.supplierName}</dd>
+              <dd className="font-medium">
+                <Link href={`/suppliers/${purchase.supplierId}`} className={linkClasses}>
+                  {purchase.supplierName}
+                </Link>
+              </dd>
             </div>
             <div>
               <dt className="text-sm text-brand-brown">Recorded</dt>

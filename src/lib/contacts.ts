@@ -1,16 +1,11 @@
 import { z } from "zod";
-
-const optionalText = (maxLength: number) =>
-  z
-    .string()
-    .trim()
-    .max(maxLength)
-    .transform((value) => value || null);
+import { SUPPLIER_ADDRESS_MAX_LENGTH, SUPPLIER_NAME_MAX_LENGTH } from "./suppliers";
+import { optionalPhone, optionalText } from "./validation";
 
 export const contactInput = z.object({
-  name: z.string().trim().min(1, "Enter a name.").max(120),
-  phone: optionalText(30),
-  address: optionalText(200),
+  name: z.string().trim().min(1, "Enter a name.").max(SUPPLIER_NAME_MAX_LENGTH),
+  phone: optionalPhone,
+  address: optionalText(SUPPLIER_ADDRESS_MAX_LENGTH, "address"),
 });
 
 export type ContactInput = z.input<typeof contactInput>;
