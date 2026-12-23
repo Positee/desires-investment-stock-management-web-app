@@ -1,11 +1,10 @@
-import { createInterface } from "node:readline/promises";
-import { Writable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../src/db";
 import { user } from "../src/db/schema";
 import { auth, USERNAME_PATTERN } from "../src/lib/auth";
 import { ROLES } from "../src/lib/permissions";
+import { ask, closePrompt } from "./prompt";
 
 const superAdminInput = z.object({
   name: z.string().trim().min(1, "Name is required."),
@@ -21,25 +20,6 @@ const superAdminInput = z.object({
     .min(8, "Password must be at least 8 characters.")
     .max(128, "Password must be at most 128 characters."),
 });
-
-const terminalOutput = { muted: false };
-const output = new Writable({
-  write(chunk, _encoding, done) {
-    if (!terminalOutput.muted) process.stdout.write(chunk);
-    done();
-  },
-});
-const prompt = createInterface({ input: process.stdin, output, terminal: process.stdin.isTTY });
-const answers = prompt[Symbol.asyncIterator]();
-
-async function ask(question: string, { isSecret = false } = {}) {
-  process.stdout.write(question);
-  terminalOutput.muted = isSecret;
-  const { value } = await answers.next();
-  terminalOutput.muted = false;
-  if (isSecret) process.stdout.write("\n");
-  return value ?? "";
-}
 
 async function createSuperAdmin() {
   const [existingSuperAdmin] = await db
@@ -89,6 +69,6 @@ createSuperAdmin()
     process.exitCode = 1;
   })
   .finally(async () => {
-    prompt.close();
+    closePrompt();
     await db.$client.end();
   });

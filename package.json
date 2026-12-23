@@ -11,6 +11,7 @@
     "db:migrate": "drizzle-kit migrate",
     "auth:schema": "auth generate --config src/lib/auth.ts --output src/db/auth-schema.ts --yes",
     "create-super-admin": "tsx --env-file=.env.local scripts/create-super-admin.ts",
+    "reset-password": "tsx --env-file=.env.local scripts/reset-password.ts",
     "test": "vitest run"
   },
   "dependencies": {
