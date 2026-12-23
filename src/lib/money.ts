@@ -29,3 +29,7 @@ export function parsePercentToBasisPoints(input: string): number | null {
 export function formatKobo(kobo: number) {
   return nairaFormatter.format(kobo / KOBO_PER_NAIRA);
 }
+
+export function formatBasisPoints(basisPoints: number) {
+  return `${basisPoints / 100}%`;
+}

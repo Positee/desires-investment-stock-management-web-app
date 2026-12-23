@@ -1,7 +1,7 @@
 import "server-only";
-import { count, desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { purchaseItems, purchases, suppliers, user } from "@/db/schema";
+import { products, purchaseItems, purchases, suppliers, user } from "@/db/schema";
 
 export const PURCHASES_PAGE_SIZE = 20;
 
@@ -30,4 +30,39 @@ export async function getPurchasesPage(page: number) {
   ]);
 
   return { rows, totalPurchases };
+}
+
+export async function getPurchase(purchaseId: number) {
+  const [[purchase], items] = await Promise.all([
+    db
+      .select({
+        id: purchases.id,
+        purchaseDate: purchases.purchaseDate,
+        supplierName: suppliers.name,
+        totalKobo: purchases.totalKobo,
+        amountPaidKobo: purchases.amountPaidKobo,
+        amountDueKobo: purchases.amountDueKobo,
+        status: purchases.status,
+        recordedBy: user.name,
+        createdAt: purchases.createdAt,
+      })
+      .from(purchases)
+      .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
+      .innerJoin(user, eq(purchases.createdById, user.id))
+      .where(eq(purchases.id, purchaseId)),
+    db
+      .select({
+        id: purchaseItems.id,
+        productId: purchaseItems.productId,
+        productName: products.name,
+        packageType: products.packageType,
+        quantity: purchaseItems.quantity,
+      })
+      .from(purchaseItems)
+      .innerJoin(products, eq(purchaseItems.productId, products.id))
+      .where(eq(purchaseItems.purchaseId, purchaseId))
+      .orderBy(asc(purchaseItems.id)),
+  ]);
+
+  return purchase ? { ...purchase, items } : null;
 }

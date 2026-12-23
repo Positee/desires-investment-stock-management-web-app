@@ -1,0 +1,141 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import {
+  cellClasses,
+  headerCellClasses,
+  numberCellClasses,
+  tableBodyClasses,
+  tableHeadClasses,
+  tableWrapperClasses,
+} from "@/components/ui/table-styles";
+import { formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
+import { formatKobo } from "@/lib/money";
+import { formatProductCode, formatQuantity } from "@/lib/products";
+import { formatPurchaseReference } from "@/lib/purchases";
+import { getCurrentUser } from "@/lib/session";
+import { getPurchase } from "../queries";
+
+export const metadata: Metadata = { title: "Purchase" };
+
+export const instant = false;
+
+const linkClasses =
+  "rounded-md text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
+
+export default async function PurchasePage({ params }: PageProps<"/purchases/[id]">) {
+  await getCurrentUser();
+  const purchaseId = Number((await params).id);
+  if (!Number.isSafeInteger(purchaseId) || purchaseId < 1) notFound();
+
+  const purchase = await getPurchase(purchaseId);
+  if (!purchase) notFound();
+
+  const stats = [
+    { label: "Total cost", value: formatKobo(purchase.totalKobo) },
+    { label: "Paid", value: formatKobo(purchase.amountPaidKobo) },
+    { label: "Due", value: formatKobo(purchase.amountDueKobo), isOutstanding: purchase.amountDueKobo > 0 },
+  ];
+
+  return (
+    <div className="flex flex-col gap-8">
+      <Link href="/purchases" className={`inline-flex items-center gap-2 self-start text-sm font-medium ${linkClasses}`}>
+        <ArrowLeft className="size-4" aria-hidden />
+        Purchase history
+      </Link>
+
+      <header className="flex flex-col items-start gap-2">
+        {purchase.status === "voided" && (
+          <span className="inline-flex rounded-full bg-status-error/10 px-2.5 py-0.5 text-xs font-medium text-status-error">
+            Voided
+          </span>
+        )}
+        <h1 className="font-heading text-3xl text-brand-espresso">{formatPurchaseReference(purchase.id)}</h1>
+        <p className="text-brand-brown">
+          {formatIsoDate(purchase.purchaseDate)} · {purchase.supplierName}
+        </p>
+      </header>
+
+      <dl className="grid gap-4 sm:grid-cols-3">
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5">
+            <dt className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">{stat.label}</dt>
+            <dd className={`mt-2 font-heading text-2xl tabular-nums ${stat.isOutstanding ? "text-brand-brown" : ""}`}>
+              {stat.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-8 lg:grid-cols-[20rem_1fr] lg:items-start">
+        <section
+          aria-labelledby="purchase-details-heading"
+          className="flex flex-col gap-5 rounded-3xl border border-brand-espresso/10 bg-surface-white p-6"
+        >
+          <h2
+            id="purchase-details-heading"
+            className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase"
+          >
+            Details
+          </h2>
+          <dl className="flex flex-col gap-4">
+            <div>
+              <dt className="text-sm text-brand-brown">Date received</dt>
+              <dd className="font-medium">{formatIsoDate(purchase.purchaseDate)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brand-brown">Supplier</dt>
+              <dd className="font-medium">{purchase.supplierName}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brand-brown">Recorded</dt>
+              <dd>
+                {formatBusinessDateTime(purchase.createdAt)} by {purchase.recordedBy}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="purchase-items-heading" className="flex min-w-0 flex-col gap-4">
+          <h2 id="purchase-items-heading" className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">
+            Items received
+          </h2>
+          <div className={tableWrapperClasses}>
+            <table className="w-full min-w-md text-left text-sm">
+              <thead className={tableHeadClasses}>
+                <tr>
+                  <th scope="col" className={headerCellClasses}>Product</th>
+                  <th scope="col" className={`${headerCellClasses} text-right`}>Quantity received</th>
+                </tr>
+              </thead>
+              <tbody className={tableBodyClasses}>
+                {purchase.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className={cellClasses}>
+                      <Link href={`/products/${item.productId}`} className={`font-medium ${linkClasses}`}>
+                        {item.productName}
+                      </Link>
+                      <span className="block text-xs text-brand-brown">{formatProductCode(item.productId)}</span>
+                    </td>
+                    <td className={`${numberCellClasses} whitespace-nowrap`}>
+                      {formatQuantity(item.quantity, item.packageType)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t border-brand-espresso/10 tabular-nums">
+                <tr>
+                  <th scope="row" className="px-4 py-3 text-right font-medium text-brand-espresso">
+                    Total cost
+                  </th>
+                  <td className="px-4 py-3 text-right font-heading text-base">{formatKobo(purchase.totalKobo)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
