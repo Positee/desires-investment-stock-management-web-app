@@ -40,6 +40,10 @@ describe("findPhoneListProblem", () => {
     expect(findPhoneListProblem("0701 393 3606, 0803 716 4233")).toBeUndefined();
     expect(findPhoneListProblem("0701 393 3606, 0803 716")).toBe("0803 716: Enter 11 digits. This has 7.");
   });
+
+  it("refuses separators with no number", () => {
+    expect(findPhoneListProblem(" , ")).toBe("Enter a phone number, or leave this empty.");
+  });
 });
 
 describe("toPhoneSearch", () => {

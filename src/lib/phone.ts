@@ -33,8 +33,9 @@ export function parsePhone(text: string): ParsedPhone {
 }
 
 export function findPhoneListProblem(text: string) {
-  for (const entry of text.split(LIST_SEPARATORS)) {
-    if (!entry.trim()) continue;
+  const entries = text.split(LIST_SEPARATORS).filter((entry) => entry.trim());
+  if (entries.length === 0) return "Enter a phone number, or leave this empty.";
+  for (const entry of entries) {
     const parsed = parsePhone(entry);
     if (!parsed.ok) return `${entry.trim()}: ${parsed.error}`;
   }
