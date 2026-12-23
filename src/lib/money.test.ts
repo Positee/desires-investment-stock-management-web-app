@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatKobo, parseNairaToKobo, parsePercentToBasisPoints } from "./money";
+import { formatDocumentAmount, formatDocumentPrice, formatKobo, parseNairaToKobo, parsePercentToBasisPoints } from "./money";
 
 describe("parseNairaToKobo", () => {
   it.each([
@@ -36,5 +36,16 @@ describe("parsePercentToBasisPoints", () => {
 describe("formatKobo", () => {
   it("formats kobo as naira with two decimals", () => {
     expect(formatKobo(150_050)).toBe("₦1,500.50");
+  });
+});
+
+describe("printed amounts", () => {
+  it("always shows kobo on totals", () => {
+    expect(formatDocumentAmount(386_170_000)).toBe("3,861,700.00");
+  });
+
+  it("shows kobo on prices only when there is some", () => {
+    expect(formatDocumentPrice(1_679_000)).toBe("16,790");
+    expect(formatDocumentPrice(1_679_050)).toBe("16,790.50");
   });
 });

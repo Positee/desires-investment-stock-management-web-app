@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessDayEnd, businessDayStart, parseIsoDate } from "./dates";
+import { businessDayEnd, businessDayStart, formatLongDate, formatNumericDate, parseIsoDate } from "./dates";
 
 describe("business days", () => {
   it("starts and ends a day at midnight in Lagos", () => {
@@ -12,5 +12,12 @@ describe("business days", () => {
     expect(parseIsoDate("2026-02-30")).toBeNull();
     expect(parseIsoDate("2/12/2026")).toBeNull();
     expect(parseIsoDate("")).toBeNull();
+  });
+});
+
+describe("printed dates", () => {
+  it("writes the month in full or as numbers", () => {
+    expect(formatLongDate("2026-12-14")).toBe("14 December 2026");
+    expect(formatNumericDate("2026-11-28")).toBe("28/11/2026");
   });
 });

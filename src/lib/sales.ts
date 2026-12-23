@@ -31,3 +31,7 @@ export function calculateSaleTotals({ lines, discountBasisPoints, amountPaidKobo
 export function formatSaleNumber(saleId: number) {
   return `SAL-${String(saleId).padStart(6, "0")}`;
 }
+
+export function formatReceiptNumber(saleDate: string, dailySequence: number) {
+  return `DR${saleDate.replaceAll("-", "").slice(2)}${dailySequence}`;
+}
