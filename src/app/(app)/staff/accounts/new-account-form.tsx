@@ -35,6 +35,7 @@ export function NewAccountForm() {
       const result = await createStaffAccount({
         name: String(formData.get("name")),
         username: String(formData.get("username")),
+        phone: String(formData.get("phone")),
         email: String(formData.get("email")),
         password,
       });
@@ -77,14 +78,15 @@ export function NewAccountForm() {
           hint="3 to 30 letters, numbers, dots, underscores or hyphens."
         />
         <TextField
-          id="account-email"
-          name="email"
-          label="Email"
-          type="email"
+          id="account-phone"
+          name="phone"
+          label="Phone number"
+          type="tel"
           autoComplete="off"
-          error={fieldErrors.email}
-          className="sm:col-span-2"
+          error={fieldErrors.phone}
+          hint="For example 0803 123 4567."
         />
+        <TextField id="account-email" name="email" label="Email" type="email" autoComplete="off" error={fieldErrors.email} />
         <TextField
           id="account-password"
           name="password"

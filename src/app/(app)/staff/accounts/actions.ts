@@ -13,6 +13,7 @@ import { EMAIL_MAX_LENGTH } from "@/lib/customers";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
 import { STAFF_NAME_MAX_LENGTH } from "@/lib/staff";
+import { requiredPhone } from "@/lib/validation";
 
 const accountInput = z.object({
   name: z.string().trim().min(1, "Enter the person's name.").max(STAFF_NAME_MAX_LENGTH),
@@ -22,6 +23,7 @@ const accountInput = z.object({
     .min(3, "Username must be at least 3 characters.")
     .max(30, "Username must be at most 30 characters.")
     .regex(USERNAME_PATTERN, "Use only letters, numbers, underscores, dots and hyphens."),
+  phone: requiredPhone("Enter the person's phone number."),
   email: z.string().trim().max(EMAIL_MAX_LENGTH).pipe(z.email("Enter an email like name@example.com.")),
   password: z
     .string()
@@ -44,7 +46,7 @@ export async function createStaffAccount(
   if (!parsed.success) {
     return { ok: false, error: "Check the account details.", fieldErrors: toFieldErrors(parsed.error) };
   }
-  const { name, username, email, password } = parsed.data;
+  const { name, username, phone, email, password } = parsed.data;
   const passwordHash = await (await auth.$context).password.hash(password);
   const accountId = crypto.randomUUID();
 
@@ -54,6 +56,7 @@ export async function createStaffAccount(
         id: accountId,
         name,
         email: email.toLowerCase(),
+        phone,
         username: username.toLowerCase(),
         displayUsername: username,
         role: ROLES.staff,

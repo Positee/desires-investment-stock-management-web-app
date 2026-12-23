@@ -10,6 +10,7 @@ export function getUserAccounts() {
       name: user.name,
       username: user.username,
       displayUsername: user.displayUsername,
+      phone: user.phone,
       email: user.email,
       role: user.role,
       banned: user.banned,

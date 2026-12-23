@@ -40,6 +40,7 @@ export default async function UserAccountsPage() {
               <tr>
                 <th scope="col" className={headerCellClasses}>Name</th>
                 <th scope="col" className={headerCellClasses}>Username</th>
+                <th scope="col" className={headerCellClasses}>Phone</th>
                 <th scope="col" className={headerCellClasses}>Email</th>
                 <th scope="col" className={headerCellClasses}>Role</th>
                 <th scope="col" className={headerCellClasses}>Status</th>
@@ -55,6 +56,7 @@ export default async function UserAccountsPage() {
                     <td data-label="Username" className={cellClasses}>
                       {account.displayUsername ?? account.username ?? "—"}
                     </td>
+                    <td data-label="Phone" className={cellClasses}>{account.phone ?? "—"}</td>
                     <td data-label="Email" className={cellClasses}>{account.email}</td>
                     <td data-label="Role" className={cellClasses}>{ROLE_LABELS[account.role as Role]}</td>
                     <td data-label="Status" className={cellClasses}>
