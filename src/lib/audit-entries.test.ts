@@ -288,6 +288,16 @@ describe("staff, account and company entries", () => {
     });
   });
 
+  it("shows which staff record a new account belongs to", () => {
+    const entry = parseAuditEntry({
+      action: "account.created",
+      entityId: "k3JxQ9aZ",
+      changes: { name: "Ade Bello", username: "ade", staffId: 3 },
+    });
+
+    expect(describeAuditEntry(entry, names).summary).toBe("STF-0003 · Can sign in as staff");
+  });
+
   it("names the company fields that changed", () => {
     const entry = parseAuditEntry({
       action: "company.updated",

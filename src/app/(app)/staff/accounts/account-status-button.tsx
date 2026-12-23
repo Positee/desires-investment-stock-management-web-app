@@ -23,7 +23,7 @@ export function AccountStatusButton({ accountId, accountName, isDisabled }: Acco
     setIsSaving(true);
     setError(null);
     try {
-      const result = await setAccountDisabled(accountId, !isDisabled);
+      const result = await setAccountDisabled({ accountId, disable: !isDisabled });
       if (!result.ok) setError(result.error);
     } catch {
       setError("That didn't go through. Check your connection and try again.");

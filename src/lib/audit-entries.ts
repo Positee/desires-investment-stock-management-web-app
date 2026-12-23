@@ -223,7 +223,7 @@ const staffUpdatedChanges = z
   })
   .partial();
 
-const accountChanges = z.object({ name: z.string(), username: z.string() });
+const accountChanges = z.object({ name: z.string(), username: z.string(), staffId: z.number().optional() });
 
 const companyUpdatedChanges = z
   .object({
@@ -739,7 +739,12 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
       return {
         activity: ACCOUNT_ACTIVITIES[entry.action].activity,
         record: { label: `${entry.changes.name} (${entry.changes.username})`, href: "/staff/accounts" },
-        summary: ACCOUNT_ACTIVITIES[entry.action].summary,
+        summary: [
+          entry.changes.staffId && formatStaffCode(entry.changes.staffId),
+          ACCOUNT_ACTIVITIES[entry.action].summary,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         details: [],
         lines: [],
       };

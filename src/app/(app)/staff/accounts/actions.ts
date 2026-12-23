@@ -36,8 +36,11 @@ const accountInput = z.discriminatedUnion("staff", [
   credentials.extend({ staff: z.literal("existing"), staffId: z.number().int().positive() }),
 ]);
 
+const accountStatusInput = z.object({ accountId: z.string().min(1), disable: z.boolean() });
+
 const CREDENTIAL_PROVIDER_ID = "credential";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can manage user accounts.";
+const MISSING_ACCOUNT_ERROR = "This account no longer exists.";
 const UNAVAILABLE_STAFF_ERROR = "This staff member already has an account or no longer exists.";
 const DUPLICATE_USERNAME_ERROR = "Another account already uses this username.";
 const DUPLICATE_EMAIL_ERROR = "Another account already uses this email.";
@@ -84,6 +87,7 @@ export async function createStaffAccount(
         userId: accountId,
         password: passwordHash,
       });
+      let staffId: number;
       if (details.staff === "new") {
         const record = {
           name,
@@ -101,22 +105,24 @@ export async function createStaffAccount(
           .insert(staffRecords)
           .values({ ...record, userId: accountId, createdById: currentUser.id })
           .returning({ id: staffRecords.id });
+        staffId = created.id;
         await recordAudit(tx, {
           actorId: currentUser.id,
           action: AUDIT_ACTIONS.staffCreated,
           entityType: "staff",
-          entityId: created.id,
+          entityId: staffId,
           changes: record,
         });
       } else {
-        await tx.update(staffRecords).set({ userId: accountId }).where(eq(staffRecords.id, details.staffId));
+        staffId = details.staffId;
+        await tx.update(staffRecords).set({ userId: accountId }).where(eq(staffRecords.id, staffId));
       }
       await recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.accountCreated,
         entityType: "account",
         entityId: accountId,
-        changes: { name, username },
+        changes: { name, username, staffId },
       });
       return { ok: true, data: { username } };
     });
@@ -133,17 +139,21 @@ export async function createStaffAccount(
   }
 }
 
-export async function setAccountDisabled(accountId: string, disable: boolean): Promise<ActionResult<null>> {
+export async function setAccountDisabled(input: z.input<typeof accountStatusInput>): Promise<ActionResult<null>> {
   const currentUser = await getCurrentUser();
   if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
+
+  const parsed = accountStatusInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: MISSING_ACCOUNT_ERROR };
+  const { accountId, disable } = parsed.data;
 
   const result = await db.transaction(async (tx): Promise<ActionResult<null>> => {
     const [target] = await tx
       .select({ name: user.name, username: user.username, email: user.email, role: user.role, banned: user.banned })
       .from(user)
-      .where(eq(user.id, String(accountId)))
+      .where(eq(user.id, accountId))
       .for("update");
-    if (!target) return { ok: false, error: "This account no longer exists." };
+    if (!target) return { ok: false, error: MISSING_ACCOUNT_ERROR };
     if (target.role !== ROLES.staff) return { ok: false, error: "Only staff accounts can be disabled here." };
     if (Boolean(target.banned) === disable) return { ok: true, data: null };
 
