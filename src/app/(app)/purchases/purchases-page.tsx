@@ -29,7 +29,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
   await getCurrentUser();
   const page = parsePageParam((await searchParams).page);
 
-  const [{ rows, totalPurchases }, suppliers, products] = await Promise.all([
+  const [{ rows, totalPurchases, totalDueKobo, totalSupplierCreditKobo }, suppliers, products] = await Promise.all([
     getPurchasesPage(page),
     getSupplierOptions(),
     getProductOptions(),
@@ -63,6 +63,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
           action={<ButtonLink href="/purchases/new">Record the first purchase</ButtonLink>}
         />
       ) : (
+        <div className="flex flex-col gap-4">
         <div className={tableWrapperClasses}>
           <table className="w-full min-w-4xl text-left text-sm">
             <thead className={tableHeadClasses}>
@@ -74,7 +75,9 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Credit with supplier</th>
                 <th scope="col" className={headerCellClasses}>Recorded by</th>
+                <th scope="col" className={headerCellClasses}>Order</th>
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
@@ -89,11 +92,18 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                   <td className={amountDueCellClasses(purchase.amountDueKobo)}>
                     {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
                   </td>
+                  <td className={`${numberCellClasses} ${purchase.supplierCreditKobo > 0 ? "font-medium text-status-warning" : "text-brand-espresso/40"}`}>{purchase.supplierCreditKobo > 0 ? formatKobo(purchase.supplierCreditKobo) : "—"}</td>
                   <td className={cellClasses}>{purchase.recordedBy}</td>
+                  <td className={cellClasses}><a href={`/purchases/${purchase.id}/order`} className="whitespace-nowrap rounded-md font-medium text-brand-brown underline-offset-4 hover:underline">Print order</a></td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-brand-espresso/10 bg-surface-white p-5"><dt className="text-sm text-brand-brown">Total due to suppliers</dt><dd className="mt-1 font-heading text-2xl font-semibold tabular-nums">{formatKobo(totalDueKobo)}</dd></div>
+          <div className="rounded-2xl border border-brand-espresso/10 bg-surface-white p-5"><dt className="text-sm text-brand-brown">Total credit with suppliers</dt><dd className="mt-1 font-heading text-2xl font-semibold tabular-nums text-status-warning">{formatKobo(totalSupplierCreditKobo)}</dd></div>
+        </dl>
         </div>
       )}
 

@@ -38,6 +38,7 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
         }}
         initialValues={{
           name: product.name,
+          feedCode: product.feedCode ?? "",
           description: product.description ?? "",
           categoryId: product.categoryId,
           packageType: product.packageType,

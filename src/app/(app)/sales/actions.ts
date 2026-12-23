@@ -1,7 +1,7 @@
 "use server";
 
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -66,17 +66,18 @@ export async function createSale(
   if (alreadyRecorded) return { ok: true, data: alreadyRecorded };
 
   try {
-    const createdSale = await db.transaction(async (tx) => {
-      const [customer] = await tx
+    const createdSale = db.transaction((tx) => {
+      const customer = tx
         .select({ id: customers.id })
         .from(customers)
-        .where(eq(customers.id, customerId));
+        .where(eq(customers.id, customerId))
+        .get();
       if (!customer) {
         throw new SaleRejectedError("That customer no longer exists.", { customerId: "Choose a customer." });
       }
 
       const productIds = items.map((item) => item.productId);
-      const lockedProducts = await tx
+      const lockedProducts = tx
         .select({
           id: products.id,
           name: products.name,
@@ -89,7 +90,7 @@ export async function createSale(
         .from(products)
         .where(inArray(products.id, productIds))
         .orderBy(asc(products.id))
-        .for("update");
+        .all();
 
       const productsById = new Map(lockedProducts.map((product) => [product.id, product]));
       const stockErrors: Record<string, string> = {};
@@ -135,13 +136,7 @@ export async function createSale(
         );
       }
 
-      if (amountPaid > totals.totalKobo) {
-        throw new SaleRejectedError("The amount paid is more than the sale total.", {
-          amountPaid: "Amount paid can't be more than the total.",
-        });
-      }
-
-      const [sale] = await tx
+      const sale = tx
         .insert(sales)
         .values({
           customerId,
@@ -152,12 +147,14 @@ export async function createSale(
           totalKobo: totals.totalKobo,
           amountPaidKobo: amountPaid,
           amountDueKobo: totals.amountDueKobo,
+          customerCreditKobo: totals.customerCreditKobo,
           idempotencyKey,
           createdById: currentUser.id,
         })
-        .returning({ id: sales.id });
+        .returning({ id: sales.id })
+        .get();
 
-      await tx.insert(saleItems).values(
+      tx.insert(saleItems).values(
         lines.map(({ product, quantity }) => ({
           saleId: sale.id,
           productId: product.id,
@@ -166,16 +163,17 @@ export async function createSale(
           unitCostKobo: product.purchasePriceKobo,
           lineTotalKobo: product.salesPriceKobo * quantity,
         })),
-      );
+      ).run();
 
       for (const { product, quantity } of lines) {
-        await tx
+        tx
           .update(products)
           .set({ stockQuantity: sql`${products.stockQuantity} - ${quantity}` })
-          .where(eq(products.id, product.id));
+          .where(eq(products.id, product.id))
+          .run();
       }
 
-      await recordAudit(tx, {
+      recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.saleCreated,
         entityType: "sale",
@@ -204,11 +202,14 @@ export async function createSale(
       };
     });
 
-    refresh();
+    revalidatePath("/sales");
+    revalidatePath("/products");
+    revalidatePath("/products/inventory");
+    for (const item of items) revalidatePath(`/products/${item.productId}`);
     return { ok: true, data: createdSale };
   } catch (error) {
     if (error instanceof SaleRejectedError) {
-      refresh();
+      revalidatePath("/sales");
       return { ok: false, error: error.message, fieldErrors: error.fieldErrors };
     }
     if (isUniqueViolation(error, "sales_idempotency_key_unique")) {

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, ilike, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, like, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, productPictures, products, purchaseItems, saleItems, user } from "@/db/schema";
 import { parseProductCode, type ProductStatus } from "@/lib/products";
@@ -18,7 +18,9 @@ export function getProductOptions() {
     .select({
       id: products.id,
       name: products.name,
+      feedCode: products.feedCode,
       packageType: products.packageType,
+      purchasePriceKobo: products.purchasePriceKobo,
       salesPriceKobo: products.salesPriceKobo,
       stockQuantity: products.stockQuantity,
     })
@@ -32,6 +34,7 @@ export function getInventory() {
     .select({
       id: products.id,
       name: products.name,
+      feedCode: products.feedCode,
       packageType: products.packageType,
       purchasePriceKobo: products.purchasePriceKobo,
       salesPriceKobo: products.salesPriceKobo,
@@ -50,9 +53,10 @@ export function getCategoryOptions() {
 }
 
 function searchCondition(search: string) {
-  const nameMatch = ilike(products.name, `%${search.replace(/[\\%_]/g, "\\$&")}%`);
+  const nameMatch = like(products.name, `%${search.replace(/[\\%_]/g, "\\$&")}%`);
+  const feedCodeMatch = like(products.feedCode, `%${search.replace(/[\\%_]/g, "\\$&")}%`);
   const codeId = parseProductCode(search);
-  return codeId ? or(nameMatch, eq(products.id, codeId)) : nameMatch;
+  return codeId ? or(nameMatch, feedCodeMatch, eq(products.id, codeId)) : or(nameMatch, feedCodeMatch);
 }
 
 export async function getProductsPage({ search, categoryId, status, page }: ProductsPageFilters) {
@@ -67,6 +71,7 @@ export async function getProductsPage({ search, categoryId, status, page }: Prod
       .select({
         id: products.id,
         name: products.name,
+        feedCode: products.feedCode,
         categoryName: categories.name,
         packageType: products.packageType,
         purchasePriceKobo: products.purchasePriceKobo,
@@ -93,6 +98,7 @@ export async function getProduct(productId: number) {
     .select({
       id: products.id,
       name: products.name,
+      feedCode: products.feedCode,
       description: products.description,
       categoryId: products.categoryId,
       categoryName: categories.name,
@@ -113,17 +119,19 @@ export async function getProduct(productId: number) {
   return product;
 }
 
-export async function hasProductHistory(productId: number, executor: Pick<typeof db, "select"> = db) {
-  const [soldLine] = await executor
+export function hasProductHistory(productId: number, executor: Pick<typeof db, "select"> = db) {
+  const soldLine = executor
     .select({ id: saleItems.id })
     .from(saleItems)
     .where(eq(saleItems.productId, productId))
-    .limit(1);
-  const [boughtLine] = await executor
+    .limit(1)
+    .get();
+  const boughtLine = executor
     .select({ id: purchaseItems.id })
     .from(purchaseItems)
     .where(eq(purchaseItems.productId, productId))
-    .limit(1);
+    .limit(1)
+    .get();
   return Boolean(soldLine || boughtLine);
 }
 

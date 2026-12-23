@@ -105,8 +105,8 @@ export async function createCustomer(input: CustomerInput): Promise<ActionResult
   }
   const values = { ...details, creditLimitKobo: creditLimit ?? null };
 
-  const customer = await db.transaction(async (tx) => {
-    const [created] = await tx
+  const customer = db.transaction((tx) => {
+    const created = tx
       .insert(customers)
       .values({ ...values, createdById: currentUser.id })
       .returning({
@@ -115,9 +115,10 @@ export async function createCustomer(input: CustomerInput): Promise<ActionResult
         phone: customers.phone,
         customerType: customers.customerType,
         creditLimitKobo: customers.creditLimitKobo,
-      });
+      })
+      .get();
 
-    await recordAudit(tx, {
+    recordAudit(tx, {
       actorId: currentUser.id,
       action: AUDIT_ACTIONS.customerCreated,
       entityType: "customer",
@@ -146,8 +147,8 @@ export async function updateCustomer(
   const { creditLimit, ...details } = parsed.data;
 
   try {
-    await db.transaction(async (tx) => {
-      const [current] = await tx
+    db.transaction((tx) => {
+      const current = tx
         .select({
           name: customers.name,
           phone: customers.phone,
@@ -159,7 +160,7 @@ export async function updateCustomer(
         })
         .from(customers)
         .where(eq(customers.id, customerId))
-        .for("update");
+        .get();
       if (!current) throw new CustomerRejectedError(MISSING_CUSTOMER_ERROR);
 
       const next = {
@@ -177,8 +178,8 @@ export async function updateCustomer(
       );
       if (Object.keys(changes).length === 0) return;
 
-      await tx.update(customers).set(next).where(eq(customers.id, customerId));
-      await recordAudit(tx, {
+      tx.update(customers).set(next).where(eq(customers.id, customerId)).run();
+      recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.customerUpdated,
         entityType: "customer",

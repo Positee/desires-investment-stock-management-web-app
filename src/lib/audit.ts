@@ -15,6 +15,11 @@ type AuditEntry = {
   changes: Record<string, unknown>;
 };
 
-export async function recordAudit(tx: Transaction, { entityId, ...entry }: AuditEntry) {
-  await tx.insert(auditLogs).values({ ...entry, entityId: String(entityId) });
+export function recordAudit(tx: Transaction, { entityId, changes, ...entry }: AuditEntry) {
+  tx.insert(auditLogs).values({
+    ...entry,
+    entityId: String(entityId),
+    changes: JSON.stringify(changes),
+    createdAt: Date.now(),
+  }).run();
 }

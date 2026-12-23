@@ -96,6 +96,7 @@ const purchaseChanges = z.object({
 
 const productCreatedChanges = z.object({
   name: z.string(),
+  feedCode: z.string().nullish(),
   packageType: z.enum(PACKAGE_TYPES),
   purchasePriceKobo: kobo,
   salesPriceKobo: kobo,
@@ -107,6 +108,7 @@ const productCreatedChanges = z.object({
 const productUpdatedChanges = z
   .object({
     name: changeOf(z.string()),
+    feedCode: changeOf(z.string().nullable()),
     description: changeOf(z.string().nullable()),
     categoryId: changeOf(id.nullable()),
     packageType: changeOf(z.enum(PACKAGE_TYPES)),
@@ -170,6 +172,7 @@ const CHANGE_SCHEMAS = {
 
 const PRODUCT_FIELD_LABELS = {
   name: "Name",
+  feedCode: "Feed code",
   description: "Description",
   categoryId: "Category",
   packageType: "Sold per",
@@ -198,8 +201,17 @@ export function parseAuditEntry({ action, entityId, changes }: StoredAuditEntry)
   const unreadable = { action: "unreadable" as const, storedAction: action, entityId, changes };
   if (!isAuditAction(action) || !Number.isSafeInteger(numericId)) return unreadable;
 
-  const parsed = CHANGE_SCHEMAS[action].safeParse(changes);
-  if (!parsed.success) return unreadable;
+  let decodedChanges = changes;
+  if (typeof changes === "string") {
+    try {
+      decodedChanges = JSON.parse(changes);
+    } catch {
+      return unreadable;
+    }
+  }
+
+  const parsed = CHANGE_SCHEMAS[action].safeParse(decodedChanges);
+  if (!parsed.success) return { ...unreadable, changes: decodedChanges };
   return { action, entityId: numericId, changes: parsed.data } as ParsedAuditEntry;
 }
 
@@ -333,6 +345,7 @@ function formatProductField(
 ) {
   if (value === null || value === "") return NONE;
   if (field === "categoryId") return categoryName(Number(value), names);
+  if (field === "feedCode") return String(value);
   if (field === "packageType") return formatPackageType(value as PackageType);
   if (field === "purchasePriceKobo" || field === "salesPriceKobo") return formatKobo(Number(value));
   return String(value);

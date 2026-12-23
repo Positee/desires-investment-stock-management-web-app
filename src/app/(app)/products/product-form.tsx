@@ -24,6 +24,7 @@ import { PictureField, type PictureChoice } from "./picture-field";
 
 export type ProductFormValues = {
   name: string;
+  feedCode: string;
   description: string;
   categoryId: number | null;
   packageType: PackageType | "";
@@ -99,6 +100,14 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
             onChange={(event) => setValue("name", event.target.value)}
             error={fieldErrors.name}
             autoFocus={!existingProduct}
+          />
+          <TextField
+            id="product-feed-code"
+            label="Feed code (optional)"
+            value={values.feedCode}
+            onChange={(event) => setValue("feedCode", event.target.value)}
+            error={fieldErrors.feedCode}
+            hint="Printed on the product price list, for example 101 or 205C."
           />
           <div className="grid gap-6 sm:grid-cols-2">
             <CategoryField

@@ -9,7 +9,11 @@ import { ac, roles, ROLES } from "./permissions";
 export const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]+$/;
 
 export const auth = betterAuth({
-  database: drizzleAdapter(db, { provider: "pg", schema }),
+  database: drizzleAdapter(db, { provider: "sqlite", schema }),
+  trustedOrigins: [
+    "http://localhost:3000",
+    "https://bulb-judiciary-uncertain.ngrok-free.dev",
+  ],
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,

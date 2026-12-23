@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, max, or, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, max, or, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, saleItems, sales, user } from "@/db/schema";
 import { normalizePhone, type CustomerType } from "@/lib/customers";
@@ -53,20 +53,20 @@ export async function getCustomerOptions() {
   return rows.map((row) => ({ ...row, outstandingKobo: row.outstandingKobo ?? 0 }));
 }
 
-function searchCondition(search: string) {
+function sqliteSearchCondition(search: string) {
   const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
   const phone = normalizePhone(search);
   return or(
-    ilike(customers.name, pattern),
-    ilike(customers.email, pattern),
-    phone ? ilike(customers.phone, `%${phone}%`) : undefined,
+    like(customers.name, pattern),
+    like(customers.email, pattern),
+    phone ? like(customers.phone, `%${phone}%`) : undefined,
   );
 }
 
 export async function getCustomersPage({ search, customerType, page }: CustomersPageFilters) {
   const where = and(
     customerType ? eq(customers.customerType, customerType) : undefined,
-    search ? searchCondition(search) : undefined,
+    search ? sqliteSearchCondition(search) : undefined,
   );
 
   const [rows, [{ totalCustomers }]] = await Promise.all([

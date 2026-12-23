@@ -32,12 +32,13 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
   if (!product) notFound();
 
   const isArchived = product.archivedAt !== null;
+  const productCode = product.feedCode || formatProductCode(product.id);
   const details = [
-    { label: "Code", value: formatProductCode(product.id) },
+    { label: "Code", value: productCode },
     { label: "Category", value: product.categoryName ?? "No category" },
     { label: "Sold per", value: formatPackageType(product.packageType) },
-    { label: "Selling price", value: formatKobo(product.salesPriceKobo) },
-    ...(isSuperAdmin ? [{ label: "Cost price", value: formatKobo(product.purchasePriceKobo) }] : []),
+    { label: "Selling price", value: formatKobo(product.salesPriceKobo), editHref: isSuperAdmin && product.archivedAt === null ? `/products/${product.id}/edit` : undefined },
+    ...(isSuperAdmin ? [{ label: "Cost price", value: formatKobo(product.purchasePriceKobo), editHref: product.archivedAt === null ? `/products/${product.id}/edit` : undefined }] : []),
     {
       label: "Added",
       value: `${formatIsoDate(toBusinessDate(product.createdAt))} by ${product.createdBy}`,
@@ -56,7 +57,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-brand-brown">{formatProductCode(product.id)}</p>
+          <p className="text-sm font-medium text-brand-brown">{productCode}</p>
           <h1 className="font-heading text-3xl text-brand-espresso">{product.name}</h1>
         </div>
         {isSuperAdmin && (
@@ -64,7 +65,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             {!isArchived && (
               <ButtonLink href={`/products/${product.id}/edit`} variant="secondary">
                 <Pencil className="size-5" aria-hidden />
-                Edit
+                Edit product & prices
               </ButtonLink>
             )}
             <ArchiveProductButton productId={product.id} productName={product.name} isArchived={isArchived} />
@@ -113,7 +114,10 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             {details.map((detail) => (
               <div key={detail.label}>
                 <dt className="text-sm text-brand-brown">{detail.label}</dt>
-                <dd className="mt-0.5 font-medium">{detail.value}</dd>
+                <dd className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+                  <span>{detail.value}</span>
+                  {detail.editHref && <Link href={detail.editHref} className="rounded-sm text-sm font-medium text-brand-brown underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange">Edit price</Link>}
+                </dd>
               </div>
             ))}
           </dl>

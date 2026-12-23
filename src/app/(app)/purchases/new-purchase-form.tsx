@@ -46,7 +46,6 @@ export function NewPurchaseForm({
   const [isAddingSupplier, setIsAddingSupplier] = useState(false);
   const [purchaseDate, setPurchaseDate] = useState(businessToday);
   const [lines, setLines] = useState<ProductLineDraft[]>(() => [createLineDraft(FIRST_LINE_KEY)]);
-  const [total, setTotal] = useState("");
   const [amountPaid, setAmountPaid] = useState("");
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -57,7 +56,6 @@ export function NewPurchaseForm({
     supplierId !== null ||
     isAddingSupplier ||
     lines.some((line) => line.productId !== null) ||
-    total.trim() !== "" ||
     amountPaid.trim() !== "";
 
   useEffect(() => {
@@ -73,18 +71,21 @@ export function NewPurchaseForm({
   };
 
   const productOptions = withCreatedProducts(initialProducts, createdProducts);
-  const totalKobo = total.trim() ? parseNairaToKobo(total) : null;
-  const amountPaidKobo = amountPaid.trim() ? parseNairaToKobo(amountPaid) : null;
-  const amountDueKobo = Math.max((totalKobo ?? 0) - (amountPaidKobo ?? 0), 0);
+  const productsById = new Map(productOptions.map((product) => [product.id, product]));
+  const totalKobo = lines.reduce((sum, line) => {
+    const product = line.productId === null ? undefined : productsById.get(line.productId);
+    const quantity = Number(line.quantity);
+    return product && Number.isSafeInteger(quantity) && quantity > 0
+      ? sum + product.purchasePriceKobo * quantity
+      : sum;
+  }, 0);
+  const amountPaidKobo = amountPaid.trim() ? parseNairaToKobo(amountPaid) : 0;
+  const amountDueKobo = Math.max(totalKobo - (amountPaidKobo ?? 0), 0);
 
-  const totalError =
-    total.trim() && totalKobo === null ? "Enter an amount like 250,000.00." : serverErrors.total;
   const amountPaidError =
     amountPaid.trim() && amountPaidKobo === null
       ? "Enter an amount like 100,000.00."
-      : amountPaidKobo !== null && totalKobo !== null && amountPaidKobo > totalKobo
-        ? "Amount paid can't be more than the total."
-        : serverErrors.amountPaid;
+      : serverErrors.amountPaid;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +102,7 @@ export function NewPurchaseForm({
           productId: line.productId ?? 0,
           quantity: Number(line.quantity) || 0,
         })),
-        total,
+        total: (totalKobo / 100).toFixed(2),
         amountPaid,
       });
       setIsAwaitingRetry(false);
@@ -170,6 +171,7 @@ export function NewPurchaseForm({
           lines={lines}
           setLines={changeLines}
           products={productOptions}
+          priceType="purchase"
           onProductCreated={(created) => setCreatedProducts((current) => [...current, created])}
           serverErrors={serverErrors}
           newProductNote="The quantity you record here becomes its first stock."
@@ -189,10 +191,8 @@ export function NewPurchaseForm({
               inputMode="decimal"
               placeholder="0.00"
               startAdornment="₦"
-              value={total}
-              onChange={(event) => setTotal(event.target.value)}
-              error={totalError}
-              hint="What the supplier charged for everything above."
+              value={(totalKobo / 100).toFixed(2)}
+              readOnly
             />
             <TextField
               id="purchase-amount-paid"
@@ -204,11 +204,10 @@ export function NewPurchaseForm({
               onChange={(event) => setAmountPaid(event.target.value)}
               error={amountPaidError}
               hint={
-                totalKobo !== null &&
                 totalKobo > 0 && (
                   <button
                     type="button"
-                    onClick={() => setAmountPaid(total)}
+                    onClick={() => setAmountPaid((totalKobo / 100).toFixed(2))}
                     className="font-medium text-brand-brown underline-offset-4 hover:underline"
                   >
                     Paid in full
@@ -233,6 +232,7 @@ export function NewPurchaseForm({
                 {formatKobo(amountDueKobo)}
               </dd>
             </div>
+            {(amountPaidKobo ?? 0) > totalKobo && <div className="flex justify-between border-t border-brand-espresso/10 pt-2 font-medium text-status-warning"><dt>Credit with supplier</dt><dd className="tabular-nums">{formatKobo((amountPaidKobo ?? 0) - totalKobo)}</dd></div>}
           </dl>
         </section>
       </fieldset>
@@ -247,7 +247,7 @@ export function NewPurchaseForm({
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isSaving || Boolean(totalError) || Boolean(amountPaidError)}>
+        <Button type="submit" disabled={isSaving || Boolean(amountPaidError) || totalKobo <= 0}>
           {isSaving ? (
             <LoaderCircle className="size-5 animate-spin" aria-hidden />
           ) : (

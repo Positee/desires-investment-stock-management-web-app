@@ -122,9 +122,7 @@ export function NewSaleForm({
   const amountPaidError =
     amountPaid.trim() && amountPaidKobo === null
       ? "Enter an amount like 25,000.00."
-      : amountPaidKobo !== null && amountPaidKobo > totals.totalKobo
-        ? "Amount paid can't be more than the total."
-        : serverErrors.amountPaid;
+      : serverErrors.amountPaid;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -282,6 +280,7 @@ export function NewSaleForm({
                 {formatKobo(Math.max(totals.amountDueKobo, 0))}
               </dd>
             </div>
+            {totals.customerCreditKobo > 0 && <div className="flex justify-between border-t border-brand-espresso/10 pt-2 font-medium text-status-warning"><dt>Credit owed to customer</dt><dd className="tabular-nums">{formatKobo(totals.customerCreditKobo)}</dd></div>}
           </dl>
 
           {selectedCustomer && creditUse?.isOverLimit && (

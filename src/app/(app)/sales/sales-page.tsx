@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/table-styles";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
-import { formatSaleNumber } from "@/lib/sales";
+import { formatReceiptNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getCustomerOptions } from "../customers/queries";
 import { getProductOptions } from "../products/queries";
@@ -75,13 +75,15 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Credit owed</th>
                 <th scope="col" className={headerCellClasses}>Recorded by</th>
+                <th scope="col" className={headerCellClasses}>Receipt</th>
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
               {rows.map((sale) => (
                 <tr key={sale.id}>
-                  <td className={`${cellClasses} font-medium`}>{formatSaleNumber(sale.id)}</td>
+                  <td className={`${cellClasses} font-medium`}>{formatReceiptNumber(sale.saleDate, sale.dailySequence)}</td>
                   <td className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
                   <td className={cellClasses}>
                     <Link
@@ -97,7 +99,13 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
                   <td className={amountDueCellClasses(sale.amountDueKobo)}>
                     {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
                   </td>
+                  <td className={`${numberCellClasses} ${sale.customerCreditKobo > 0 ? "text-status-warning font-medium" : ""}`}>{sale.customerCreditKobo > 0 ? formatKobo(sale.customerCreditKobo) : "—"}</td>
                   <td className={cellClasses}>{sale.recordedBy}</td>
+                  <td className={cellClasses}>
+                    <Link href={`/sales/${sale.id}/order`} className="whitespace-nowrap rounded-md font-medium text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange">
+                      Print receipt
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>

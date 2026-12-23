@@ -24,10 +24,16 @@ export function calculateSaleTotals({ lines, discountBasisPoints, amountPaidKobo
     subtotalKobo,
     discountKobo,
     totalKobo,
-    amountDueKobo: totalKobo - amountPaidKobo,
+    amountDueKobo: Math.max(totalKobo - amountPaidKobo, 0),
+    customerCreditKobo: Math.max(amountPaidKobo - totalKobo, 0),
   };
 }
 
 export function formatSaleNumber(saleId: number) {
   return `SAL-${String(saleId).padStart(6, "0")}`;
+}
+
+export function formatReceiptNumber(saleDate: string, dailySequence: number) {
+  const compactDate = saleDate.replaceAll("-", "").slice(2);
+  return `DR${compactDate}${dailySequence}`;
 }

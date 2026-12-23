@@ -1,6 +1,6 @@
 import { DrizzleQueryError } from "drizzle-orm/errors";
 
-const UNIQUE_VIOLATION = "23505";
+const UNIQUE_VIOLATION = "SQLITE_CONSTRAINT_UNIQUE";
 
 export function isUniqueViolation(error: unknown, constraint: string) {
   if (!(error instanceof DrizzleQueryError)) return false;

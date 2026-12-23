@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Form from "next/form";
 import Link from "next/link";
 import { ChevronRight, Filter, ScrollText, SearchX } from "lucide-react";
@@ -22,13 +23,21 @@ import {
   describeAuditEntry,
   parseAuditEntry,
 } from "@/lib/audit-entries";
-import { businessToday, formatBusinessDateTime, parseIsoDate } from "@/lib/dates";
+import { businessToday, formatIsoDate, parseIsoDate, toBusinessDate } from "@/lib/dates";
 import { requireSuperAdmin } from "@/lib/session";
-import { AUDIT_PAGE_SIZE, getAuditActors, getAuditNames, getAuditPage } from "./queries";
+import { AuditExportButtons } from "./audit-export-buttons";
+import { AUDIT_PAGE_SIZE, getAuditActors, getAuditExport, getAuditNames, getAuditPage } from "./queries";
 
 export const metadata: Metadata = { title: "Audit log" };
 
 export const instant = false;
+
+const auditTimeFormatter = new Intl.DateTimeFormat("en-NG", {
+  timeZone: "Africa/Lagos",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
 
 function readParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -49,15 +58,34 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
   const page = parsePageParam(params.page);
   const isFiltered = Boolean(entityType || actorId || from || to);
 
-  const { rows, totalEntries } = await getAuditPage({
+  const filters = {
     entityType,
     actorId,
     from: isRangeReversed ? null : from,
     to: isRangeReversed ? null : to,
-    page,
-  });
+  };
+  const [{ rows, totalEntries }, exportRows] = await Promise.all([
+    getAuditPage({ ...filters, page }),
+    getAuditExport(filters),
+  ]);
   const entries = rows.map((row) => ({ ...row, parsed: parseAuditEntry(row) }));
   const names = await getAuditNames(collectAuditReferences(entries.map((entry) => entry.parsed)));
+  const allExportEntries = exportRows.map((row) => ({ ...row, parsed: parseAuditEntry(row) }));
+  const exportNames = await getAuditNames(collectAuditReferences(allExportEntries.map((entry) => entry.parsed)));
+  const excelRows = allExportEntries.map((entry, index) => {
+    const view = describeAuditEntry(entry.parsed, exportNames);
+    const isoDate = toBusinessDate(new Date(entry.createdAt));
+    const previousDate = index > 0 ? toBusinessDate(new Date(allExportEntries[index - 1].createdAt)) : null;
+    const date = isoDate === previousDate ? "" : formatIsoDate(isoDate);
+    return {
+      Date: date,
+      When: auditTimeFormatter.format(new Date(entry.createdAt)),
+      Who: entry.actorName,
+      Activity: view.activity,
+      Record: view.record.label,
+      Details: [view.summary, ...view.details.map((detail) => `${detail.label}: ${detail.value}`), ...view.lines].join("\n"),
+    };
+  });
 
   const filterQuery = {
     ...(entityType && { area: entityType }),
@@ -67,14 +95,16 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-8" data-audit-print-root>
       <PageHeader
         title="Audit log"
         description="Every change to money, stock, prices and records: who made it and when."
+        actions={<AuditExportButtons rows={excelRows} />}
       />
 
       <Form
         action="/audit"
+        data-print-hide
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_11rem_11rem_auto] lg:items-start"
       >
         <SelectField id="audit-area" name="area" label="Area" defaultValue={entityType ?? ""}>
@@ -137,7 +167,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
           description="Sales, purchases and changes to records will show up here."
         />
       ) : (
-        <div className={tableWrapperClasses}>
+        <div className={tableWrapperClasses} data-audit-print-current>
           <table className="w-full min-w-4xl text-left text-sm">
             <thead className={tableHeadClasses}>
               <tr>
@@ -149,14 +179,19 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
-              {entries.map((entry) => {
+              {entries.map((entry, index) => {
                 const view = describeAuditEntry(entry.parsed, names);
                 const hasMore = view.details.length > 0 || view.lines.length > 0;
+                const isoDate = toBusinessDate(new Date(entry.createdAt));
+                const previousDate = index > 0 ? toBusinessDate(new Date(entries[index - 1].createdAt)) : null;
+                const dateLabel = isoDate === businessToday() ? "Today" : formatIsoDate(isoDate);
 
                 return (
-                  <tr key={entry.id} className="align-top">
+                  <Fragment key={entry.id}>
+                    {isoDate !== previousDate && <tr className="bg-brand-espresso/[0.04]"><th colSpan={5} scope="rowgroup" className={`${cellClasses} text-left font-heading text-sm font-semibold text-brand-espresso`}>{dateLabel}</th></tr>}
+                    <tr className="align-top">
                     <td className={`${cellClasses} whitespace-nowrap text-brand-brown tabular-nums`}>
-                      {formatBusinessDateTime(entry.createdAt)}
+                      {auditTimeFormatter.format(new Date(entry.createdAt))}
                     </td>
                     <td className={`${cellClasses} whitespace-nowrap`}>{entry.actorName}</td>
                     <td className={`${cellClasses} whitespace-nowrap font-medium`}>{view.activity}</td>
@@ -206,7 +241,8 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
                         <span className="ml-6 block">{view.summary}</span>
                       )}
                     </td>
-                  </tr>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -214,13 +250,34 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
         </div>
       )}
 
-      <PaginationNav
-        label="Audit log pages"
-        basePath="/audit"
-        page={page}
-        pageCount={Math.ceil(totalEntries / AUDIT_PAGE_SIZE)}
-        query={filterQuery}
-      />
+      <div className="hidden" data-audit-print-all>
+        <div className={tableWrapperClasses}>
+          <table className="w-full text-left text-sm">
+            <thead className={tableHeadClasses}><tr>
+              {["When", "Who", "Activity", "Record", "Details"].map((label) => <th key={label} scope="col" className={headerCellClasses}>{label}</th>)}
+            </tr></thead>
+            <tbody className={tableBodyClasses}>{excelRows.map((row, index) => (
+              <tr key={`${row.When}-${index}`}>
+                <td className={`${cellClasses} whitespace-nowrap`}>{row.When}</td>
+                <td className={cellClasses}>{row.Who}</td>
+                <td className={cellClasses}>{row.Activity}</td>
+                <td className={cellClasses}>{row.Record}</td>
+                <td className={`${cellClasses} whitespace-pre-line`}>{row.Details}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div data-print-hide>
+        <PaginationNav
+          label="Audit log pages"
+          basePath="/audit"
+          page={page}
+          pageCount={Math.ceil(totalEntries / AUDIT_PAGE_SIZE)}
+          query={filterQuery}
+        />
+      </div>
     </div>
   );
 }

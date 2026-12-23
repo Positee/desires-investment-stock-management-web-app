@@ -28,7 +28,10 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-NG", {
 });
 
 export function toBusinessDate(moment: Date) {
-  return isoDateFormatter.format(moment);
+  const parts = Object.fromEntries(
+    isoDateFormatter.formatToParts(moment).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function businessToday() {
@@ -36,7 +39,10 @@ export function businessToday() {
 }
 
 export function formatIsoDate(isoDate: string) {
-  return displayDateFormatter.format(new Date(`${isoDate}T00:00:00Z`));
+  if (!ISO_DATE_PATTERN.test(isoDate)) return "Unknown date";
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) return "Unknown date";
+  return displayDateFormatter.format(date);
 }
 
 export function formatBusinessDateTime(moment: Date) {

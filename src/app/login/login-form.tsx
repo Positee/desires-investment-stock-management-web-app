@@ -21,22 +21,27 @@ export function LoginForm() {
     setIsSigningIn(true);
     setErrorMessage(null);
 
-    const { error } = await authClient.signIn.username({
-      username: String(formData.get("username")),
-      password: String(formData.get("password")),
-    });
+    try {
+      const { error } = await authClient.signIn.username({
+        username: String(formData.get("username")),
+        password: String(formData.get("password")),
+      });
 
-    if (error) {
-      setErrorMessage(error.message ?? "We couldn't sign you in. Please try again.");
+      if (error) {
+        setErrorMessage(error.message ?? "We couldn't sign you in. Please try again.");
+        setIsSigningIn(false);
+        return;
+      }
+
+      router.replace("/");
+    } catch {
+      setErrorMessage("The sign-in service is unavailable. Please restart the app server and try again.");
       setIsSigningIn(false);
-      return;
     }
-
-    router.replace("/");
   }
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
+    <form action="/login" method="post" className="flex flex-col gap-6" onSubmit={handleSubmit}>
       <TextField
         id="username"
         name="username"

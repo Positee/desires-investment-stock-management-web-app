@@ -38,12 +38,13 @@ export function withCreatedProducts(products: ProductOption[], createdProducts: 
   );
 }
 
-export function describeProduct(product: ProductOption) {
+export function describeProduct(product: ProductOption, priceType: "purchase" | "sale" = "sale") {
   const stock =
     product.stockQuantity === 0
       ? "Out of stock"
       : `${formatQuantity(product.stockQuantity, product.packageType)} in stock`;
-  return `${formatKobo(product.salesPriceKobo)} per ${product.packageType} · ${stock}`;
+  const price = priceType === "purchase" ? product.purchasePriceKobo : product.salesPriceKobo;
+  return `${formatKobo(price)} per ${product.packageType} · ${stock}`;
 }
 
 type ProductLinesEditorProps = {
@@ -55,6 +56,7 @@ type ProductLinesEditorProps = {
   onProductCreated: (product: ProductOption) => void;
   serverErrors: FieldErrors;
   findQuantityProblem?: (product: ProductOption, quantity: string) => string | undefined;
+  priceType?: "purchase" | "sale";
   newProductNote?: string;
 };
 
@@ -67,6 +69,7 @@ export function ProductLinesEditor({
   onProductCreated,
   serverErrors,
   findQuantityProblem,
+  priceType = "sale",
   newProductNote,
 }: ProductLinesEditorProps) {
   const [addingProductForLine, setAddingProductForLine] = useState<string | null>(null);
@@ -110,7 +113,7 @@ export function ProductLinesEditor({
                 createLabel="Add new product"
                 onCreate={() => setAddingProductForLine(line.key)}
                 error={serverErrors[`items.${index}.productId`]}
-                hint={product ? describeProduct(product) : undefined}
+                hint={product ? describeProduct(product, priceType) : undefined}
               />
               <TextField
                 id={`${idPrefix}-line-${line.key}-quantity`}

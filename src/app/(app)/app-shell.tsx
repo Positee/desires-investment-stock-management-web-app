@@ -91,6 +91,7 @@ export function AppShell({
       )}
 
       <aside
+        data-app-sidebar
         className={`sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-200 lg:block ${isCollapsed ? "w-20" : "w-64"}`}
       >
         <SidebarContent
@@ -101,7 +102,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-brand-espresso/10 bg-surface-cream px-4 lg:px-10">
+        <header data-app-header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-brand-espresso/10 bg-surface-cream px-4 lg:px-10">
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}

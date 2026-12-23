@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -27,6 +27,7 @@ const productDetails = {
     .trim()
     .min(1, "Enter the product name.")
     .max(PRODUCT_NAME_MAX_LENGTH, `Keep the name under ${PRODUCT_NAME_MAX_LENGTH} characters.`),
+  feedCode: z.string().trim().max(40, "Keep the feed code under 40 characters.").optional().transform((value) => value || null),
   description: z
     .string()
     .trim()
@@ -75,6 +76,7 @@ export type ProductOption = {
   id: number;
   name: string;
   packageType: PackageType;
+  purchasePriceKobo: number;
   salesPriceKobo: number;
   stockQuantity: number;
 };
@@ -116,8 +118,8 @@ export async function createProduct(
   }
 
   try {
-    const product = await db.transaction(async (tx) => {
-      const [created] = await tx
+    const product = db.transaction((tx) => {
+      const created = tx
         .insert(products)
         .values({
           ...details,
@@ -129,15 +131,17 @@ export async function createProduct(
           id: products.id,
           name: products.name,
           packageType: products.packageType,
+        purchasePriceKobo: products.purchasePriceKobo,
           salesPriceKobo: products.salesPriceKobo,
           stockQuantity: products.stockQuantity,
-        });
+        })
+        .get();
 
       if (pictureData) {
-        await tx.insert(productPictures).values({ productId: created.id, data: pictureData });
+        tx.insert(productPictures).values({ productId: created.id, data: pictureData }).run();
       }
 
-      await recordAudit(tx, {
+      recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.productCreated,
         entityType: "product",
@@ -157,6 +161,9 @@ export async function createProduct(
   } catch (error) {
     if (isUniqueViolation(error, "products_name_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { name: DUPLICATE_NAME_ERROR } };
+    }
+    if (isUniqueViolation(error, "products_feed_code_lower_unique")) {
+      return { ok: false, error: "Check the product details.", fieldErrors: { feedCode: "That feed code is already assigned to another product." } };
     }
     throw error;
   }
@@ -184,10 +191,11 @@ export async function updateProduct(
   const next = { ...details, purchasePriceKobo: purchasePrice, salesPriceKobo: salesPrice };
 
   try {
-    await db.transaction(async (tx) => {
-      const [current] = await tx
+    db.transaction((tx) => {
+      const current = tx
         .select({
           name: products.name,
+          feedCode: products.feedCode,
           description: products.description,
           categoryId: products.categoryId,
           packageType: products.packageType,
@@ -196,11 +204,11 @@ export async function updateProduct(
         })
         .from(products)
         .where(eq(products.id, productId))
-        .for("update");
+        .get();
       if (!current) throw new ProductRejectedError(MISSING_PRODUCT_ERROR);
 
       if (next.packageType !== current.packageType) {
-        if (await hasProductHistory(productId, tx)) {
+        if (hasProductHistory(productId, tx)) {
           throw new ProductRejectedError("Check the product details.", {
             packageType: "This product has been bought or sold, so its package can't change.",
           });
@@ -214,31 +222,33 @@ export async function updateProduct(
       );
 
       if (Object.keys(changes).length > 0) {
-        await tx.update(products).set(next).where(eq(products.id, productId));
+        tx.update(products).set(next).where(eq(products.id, productId)).run();
       }
 
       if (newPictureData) {
-        await tx
+        tx
           .insert(productPictures)
           .values({ productId, data: newPictureData })
           .onConflictDoUpdate({
             target: productPictures.productId,
             set: { data: newPictureData, updatedAt: new Date() },
-          });
+          })
+          .run();
         changes.picture = "replaced";
       }
 
       if (picture === "remove") {
-        const removed = await tx
+        const removed = tx
           .delete(productPictures)
           .where(eq(productPictures.productId, productId))
-          .returning({ id: productPictures.id });
+          .returning({ id: productPictures.id })
+          .all();
         if (removed.length > 0) changes.picture = "removed";
       }
 
       if (Object.keys(changes).length === 0) return;
 
-      await recordAudit(tx, {
+      recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.productUpdated,
         entityType: "product",
@@ -255,6 +265,9 @@ export async function updateProduct(
     if (isUniqueViolation(error, "products_name_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { name: DUPLICATE_NAME_ERROR } };
     }
+    if (isUniqueViolation(error, "products_feed_code_lower_unique")) {
+      return { ok: false, error: "Check the product details.", fieldErrors: { feedCode: "That feed code is already assigned to another product." } };
+    }
     throw error;
   }
 }
@@ -267,8 +280,8 @@ export async function setProductArchived(
   if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
   if (!isProductId(productId)) return { ok: false, error: MISSING_PRODUCT_ERROR };
 
-  await db.transaction(async (tx) => {
-    const changed = await tx
+  db.transaction((tx) => {
+    const changed = tx
       .update(products)
       .set({ archivedAt: archive ? new Date() : null })
       .where(
@@ -277,10 +290,11 @@ export async function setProductArchived(
           archive ? isNull(products.archivedAt) : isNotNull(products.archivedAt),
         ),
       )
-      .returning({ id: products.id });
+      .returning({ id: products.id })
+      .all();
     if (changed.length === 0) return;
 
-    await recordAudit(tx, {
+    recordAudit(tx, {
       actorId: currentUser.id,
       action: archive ? AUDIT_ACTIONS.productArchived : AUDIT_ACTIONS.productRestored,
       entityType: "product",
@@ -289,7 +303,7 @@ export async function setProductArchived(
     });
   });
 
-  refresh();
+  revalidatePath("/products");
   return { ok: true, data: null };
 }
 
@@ -303,13 +317,14 @@ export async function createCategory(
   }
 
   try {
-    const category = await db.transaction(async (tx) => {
-      const [created] = await tx
+    const category = db.transaction((tx) => {
+      const created = tx
         .insert(categories)
         .values({ name: parsed.data.name, createdById: currentUser.id })
-        .returning({ id: categories.id, name: categories.name });
+        .returning({ id: categories.id, name: categories.name })
+        .get();
 
-      await recordAudit(tx, {
+      recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.categoryCreated,
         entityType: "category",

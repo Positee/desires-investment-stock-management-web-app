@@ -14,8 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.29",
+    "better-sqlite3": "^11.10.0",
     "drizzle-orm": "^0.45.4",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.85.0",
@@ -41,5 +41,8 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "allowScripts": {
+    "better-sqlite3@11.10.0": true
   }
 }

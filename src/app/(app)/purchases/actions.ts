@@ -1,7 +1,7 @@
 "use server";
 
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
@@ -65,28 +65,21 @@ export async function createPurchase(
 
   const { idempotencyKey, supplierId, purchaseDate, items, total, amountPaid } = parsed.data;
 
-  if (amountPaid > total) {
-    return {
-      ok: false,
-      error: "The amount paid is more than the purchase total.",
-      fieldErrors: { amountPaid: "Amount paid can't be more than the total." },
-    };
-  }
-
   const alreadyRecorded = await findPurchaseByIdempotencyKey(idempotencyKey);
   if (alreadyRecorded) return { ok: true, data: alreadyRecorded };
 
   try {
-    const createdPurchase = await db.transaction(async (tx) => {
-      const [supplier] = await tx
+    const createdPurchase = db.transaction((tx) => {
+      const supplier = tx
         .select({ id: suppliers.id })
         .from(suppliers)
-        .where(eq(suppliers.id, supplierId));
+        .where(eq(suppliers.id, supplierId))
+        .get();
       if (!supplier) {
         throw new PurchaseRejectedError("That supplier no longer exists.", { supplierId: "Choose a supplier." });
       }
 
-      const lockedProducts = await tx
+      const lockedProducts = tx
         .select({
           id: products.id,
           name: products.name,
@@ -96,7 +89,7 @@ export async function createPurchase(
         .from(products)
         .where(inArray(products.id, items.map((item) => item.productId)))
         .orderBy(asc(products.id))
-        .for("update");
+        .all();
       const productsById = new Map(lockedProducts.map((product) => [product.id, product]));
 
       items.forEach((item, index) => {
@@ -118,31 +111,35 @@ export async function createPurchase(
         }
       });
 
-      const [purchase] = await tx
+      const purchase = tx
         .insert(purchases)
         .values({
           supplierId,
           purchaseDate,
           totalKobo: total,
           amountPaidKobo: amountPaid,
-          amountDueKobo: total - amountPaid,
+          amountDueKobo: Math.max(total - amountPaid, 0),
+          supplierCreditKobo: Math.max(amountPaid - total, 0),
           idempotencyKey,
           createdById: currentUser.id,
         })
-        .returning({ id: purchases.id });
+        .returning({ id: purchases.id })
+        .get();
 
-      await tx
+      tx
         .insert(purchaseItems)
-        .values(items.map((item) => ({ purchaseId: purchase.id, ...item })));
+        .values(items.map((item) => ({ purchaseId: purchase.id, ...item })))
+        .run();
 
       for (const item of items) {
-        await tx
+        tx
           .update(products)
           .set({ stockQuantity: sql`${products.stockQuantity} + ${item.quantity}` })
-          .where(eq(products.id, item.productId));
+          .where(eq(products.id, item.productId))
+          .run();
       }
 
-      await recordAudit(tx, {
+      recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.purchaseCreated,
         entityType: "purchase",
@@ -152,7 +149,8 @@ export async function createPurchase(
           purchaseDate,
           totalKobo: total,
           amountPaidKobo: amountPaid,
-          amountDueKobo: total - amountPaid,
+          amountDueKobo: Math.max(total - amountPaid, 0),
+          supplierCreditKobo: Math.max(amountPaid - total, 0),
           items: items.map((item) => {
             const stockBefore = productsById.get(item.productId)?.stockQuantity ?? 0;
             return { ...item, stockBefore, stockAfter: stockBefore + item.quantity };
@@ -164,15 +162,16 @@ export async function createPurchase(
         purchaseId: purchase.id,
         reference: formatPurchaseReference(purchase.id),
         totalKobo: total,
-        amountDueKobo: total - amountPaid,
+        amountDueKobo: Math.max(total - amountPaid, 0),
       };
     });
 
-    refresh();
+    revalidatePath("/purchases");
+    revalidatePath("/products");
     return { ok: true, data: createdPurchase };
   } catch (error) {
     if (error instanceof PurchaseRejectedError) {
-      refresh();
+      revalidatePath("/purchases");
       return { ok: false, error: error.message, fieldErrors: error.fieldErrors };
     }
     if (isUniqueViolation(error, "purchases_idempotency_key_unique")) {

@@ -5,6 +5,7 @@ import {
   Package,
   ScrollText,
   ShoppingCart,
+  Settings,
   Truck,
   UserCog,
   Users,
@@ -62,6 +63,7 @@ export const superAdminNavItems: NavItem[] = [
     ],
   },
   { label: "Audit log", href: "/audit", icon: ScrollText },
+  { label: "Company settings", href: "/settings/company", icon: Settings },
   {
     label: "Staff",
     icon: UserCog,

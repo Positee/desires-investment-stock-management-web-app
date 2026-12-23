@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { Plus, Search, SearchX, Users } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Plus, SearchX, Users } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
@@ -62,16 +62,22 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         }
       />
 
-      <Form action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem_auto] sm:items-start">
+      <Form action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem] sm:items-start">
         <TextField
           id="customers-search"
           name="q"
-          label="Search"
+          label="Search customers"
           type="search"
-          placeholder="Name, phone or email"
+          placeholder="Name, phone or email · press Enter to search"
           defaultValue={search}
         />
-        <SelectField id="customers-type" name="type" label="Type" defaultValue={customerType ?? ""}>
+        <SelectField
+          id="customers-type"
+          name="type"
+          label="Type"
+          hint="Choose a type, then press Enter in search to apply."
+          defaultValue={customerType ?? ""}
+        >
           <option value="">All types</option>
           {CUSTOMER_TYPES.map((type) => (
             <option key={type} value={type}>
@@ -79,10 +85,6 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             </option>
           ))}
         </SelectField>
-        <Button type="submit" variant="secondary" className="h-14">
-          <Search className="size-5" aria-hidden />
-          Search
-        </Button>
       </Form>
 
       {rows.length === 0 && totalCustomers > 0 ? (

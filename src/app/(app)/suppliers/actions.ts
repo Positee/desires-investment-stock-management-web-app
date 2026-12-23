@@ -16,13 +16,14 @@ export async function createSupplier(input: ContactInput): Promise<ActionResult<
     return { ok: false, error: "Check the supplier details.", fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const supplier = await db.transaction(async (tx) => {
-    const [created] = await tx
+  const supplier = db.transaction((tx) => {
+    const created = tx
       .insert(suppliers)
       .values({ ...parsed.data, createdById: currentUser.id })
-      .returning({ id: suppliers.id, name: suppliers.name, phone: suppliers.phone });
+      .returning({ id: suppliers.id, name: suppliers.name, phone: suppliers.phone })
+      .get();
 
-    await recordAudit(tx, {
+    recordAudit(tx, {
       actorId: currentUser.id,
       action: AUDIT_ACTIONS.supplierCreated,
       entityType: "supplier",

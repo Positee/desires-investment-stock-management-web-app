@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
-import { Package, Plus, Search, SearchX } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Package, Pencil, Plus, SearchX } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
@@ -68,23 +68,26 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         title="All products"
         description="Your product list, prices and stock levels."
         actions={
-          <ButtonLink href="/products/new">
-            <Plus className="size-5" aria-hidden />
-            Add product
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/products/price-list" variant="secondary">Print price list</ButtonLink>
+            <ButtonLink href="/products/new">
+              <Plus className="size-5" aria-hidden />
+              Add product
+            </ButtonLink>
+          </div>
         }
       />
 
       <Form
         action="/products"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_14rem_11rem_auto] lg:items-start"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_14rem_11rem] lg:items-start"
       >
         <TextField
           id="products-search"
           name="q"
           label="Search"
           type="search"
-          placeholder="Name or code, like PRD-0001"
+          placeholder="Name or code, like PRD-0001 · press Enter to search"
           defaultValue={search}
         />
         <SelectField id="products-category" name="category" label="Category" defaultValue={categoryId ?? ""}>
@@ -99,10 +102,6 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           <option value="active">Active</option>
           <option value="archived">Archived</option>
         </SelectField>
-        <Button type="submit" variant="secondary" className="h-14">
-          <Search className="size-5" aria-hidden />
-          Search
-        </Button>
       </Form>
 
       {rows.length === 0 && totalProducts > 0 ? (
@@ -138,7 +137,10 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                 {canSeeCost && (
                   <th scope="col" className={`${headerCellClasses} text-right`}>Cost price</th>
                 )}
+                {canSeeCost && <th scope="col" className={`${headerCellClasses} text-right`}>Stock cost total</th>}
                 <th scope="col" className={`${headerCellClasses} text-right`}>Selling price</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Stock selling total</th>
+                {canSeeCost && <th scope="col" className={headerCellClasses}>Edit</th>}
                 <th scope="col" className={headerCellClasses}>Status</th>
               </tr>
             </thead>
@@ -168,7 +170,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                     </Link>
                   </td>
                   <td className={`${cellClasses} whitespace-nowrap text-brand-brown`}>
-                    {formatProductCode(product.id)}
+                    {product.feedCode || formatProductCode(product.id)}
                   </td>
                   <td className={cellClasses}>{product.categoryName ?? "—"}</td>
                   <td className={numberCellClasses}>
@@ -177,7 +179,10 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                   {canSeeCost && (
                     <td className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
                   )}
+                  {canSeeCost && <td className={numberCellClasses}>{formatKobo(product.purchasePriceKobo * product.stockQuantity)}</td>}
                   <td className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
+                  <td className={numberCellClasses}>{formatKobo(product.salesPriceKobo * product.stockQuantity)}</td>
+                  {canSeeCost && <td className={cellClasses}>{product.archivedAt === null && <Link href={`/products/${product.id}/edit`} aria-label={`Edit price for ${product.name}`} className="inline-flex items-center gap-2 rounded-md font-medium text-brand-brown underline underline-offset-2 hover:text-brand-espresso focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"><Pencil className="size-4" aria-hidden />Edit price</Link>}</td>}
                   <td className={cellClasses}>
                     <StockStatusBadge
                       stockQuantity={product.stockQuantity}
@@ -186,6 +191,16 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                   </td>
                 </tr>
               ))}
+              {rows.length > 0 && <tr className="border-t-2 border-brand-espresso/15 bg-brand-espresso/[0.03] font-semibold">
+                <td className={`${cellClasses} text-brand-espresso`} colSpan={canSeeCost ? 3 : 3}>Page total ({rows.length} products)</td>
+                <td className={numberCellClasses}>{formatQuantity(rows.reduce((sum, product) => sum + product.stockQuantity, 0), "bag")}</td>
+                {canSeeCost && <td className={numberCellClasses}>{formatKobo(rows.reduce((sum, product) => sum + product.purchasePriceKobo * product.stockQuantity, 0))}</td>}
+                {canSeeCost && <td className={cellClasses} />}
+                <td className={numberCellClasses} />
+                <td className={numberCellClasses}>{formatKobo(rows.reduce((sum, product) => sum + product.salesPriceKobo * product.stockQuantity, 0))}</td>
+                {canSeeCost && <td className={cellClasses} />}
+                <td className={cellClasses} />
+              </tr>}
             </tbody>
           </table>
         </div>

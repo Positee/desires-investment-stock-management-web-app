@@ -1,52 +1,45 @@
 import { relations, sql } from "drizzle-orm";
 import {
-  bigint,
   boolean,
   check,
   customType,
-  date,
   index,
   integer,
-  jsonb,
-  pgEnum,
-  pgTable,
+  sqliteTable,
   text,
-  timestamp,
   unique,
   uniqueIndex,
-  uuid,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 import { CUSTOMER_TYPES, DEFAULT_CUSTOMER_TYPE } from "../lib/customers";
 import { MAX_PICTURE_BYTES, PACKAGE_TYPES } from "../lib/products";
 import { user } from "./auth-schema";
 
 const timestamps = {
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
+  createdAt: integer("created_at", { mode: "timestamp" }).defaultNow().notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
 };
 
-const kobo = (name: string) => bigint(name, { mode: "number" }).notNull();
+const kobo = (name: string) => integer(name).notNull();
 
-const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+const blob = customType<{ data: Buffer }>({
+  dataType: () => "blob",
+});
 
-export const packageTypeEnum = pgEnum("package_type", PACKAGE_TYPES);
-export const customerTypeEnum = pgEnum("customer_type", CUSTOMER_TYPES);
-export const saleStatusEnum = pgEnum("sale_status", ["completed", "voided"]);
-export const purchaseStatusEnum = pgEnum("purchase_status", ["completed", "voided"]);
-
-export const customers = pgTable(
+export const customers = sqliteTable(
   "customers",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     name: text("name").notNull(),
     phone: text("phone"),
     email: text("email"),
-    customerType: customerTypeEnum("customer_type").notNull().default(DEFAULT_CUSTOMER_TYPE),
+    customerType: text("customer_type")
+      .notNull()
+      .default(DEFAULT_CUSTOMER_TYPE),
     address: text("address"),
-    creditLimitKobo: bigint("credit_limit_kobo", { mode: "number" }),
+    creditLimitKobo: integer("credit_limit_kobo"),
     notes: text("notes"),
     createdById: text("created_by_id")
       .notNull()
@@ -58,31 +51,34 @@ export const customers = pgTable(
   ],
 );
 
-export const categories = pgTable(
+export const categories = sqliteTable(
   "categories",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     name: text("name").notNull(),
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id),
     ...timestamps,
   },
-  (table) => [uniqueIndex("categories_name_lower_unique").on(sql`lower(${table.name})`)],
+  (table) => [
+    uniqueIndex("categories_name_lower_unique").on(sql`lower(${table.name})`),
+  ],
 );
 
-export const products = pgTable(
+export const products = sqliteTable(
   "products",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     name: text("name").notNull(),
+    feedCode: text("feed_code"),
     description: text("description"),
     categoryId: integer("category_id").references(() => categories.id),
-    packageType: packageTypeEnum("package_type").notNull(),
+    packageType: text("package_type").notNull(),
     purchasePriceKobo: kobo("purchase_price_kobo"),
     salesPriceKobo: kobo("sales_price_kobo"),
     stockQuantity: integer("stock_quantity").notNull().default(0),
-    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedAt: integer("archived_at"),
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id),
@@ -90,6 +86,7 @@ export const products = pgTable(
   },
   (table) => [
     uniqueIndex("products_name_lower_unique").on(sql`lower(${table.name})`),
+    uniqueIndex("products_feed_code_lower_unique").on(sql`lower(${table.feedCode})`),
     index("products_category_id_idx").on(table.categoryId),
     check("products_stock_quantity_non_negative", sql`${table.stockQuantity} >= 0`),
     check("products_purchase_price_non_negative", sql`${table.purchasePriceKobo} >= 0`),
@@ -97,41 +94,42 @@ export const products = pgTable(
   ],
 );
 
-export const productPictures = pgTable(
+export const productPictures = sqliteTable(
   "product_pictures",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     productId: integer("product_id")
       .notNull()
       .unique()
       .references(() => products.id),
-    data: bytea("data").notNull(),
+    data: blob("data").notNull(),
     ...timestamps,
   },
   (table) => [
     check(
       "product_pictures_data_size",
-      sql`octet_length(${table.data}) between 1 and ${sql.raw(String(MAX_PICTURE_BYTES))}`,
+      sql`length(${table.data}) between 1 and ${sql.raw(String(MAX_PICTURE_BYTES))}`,
     ),
   ],
 );
 
-export const sales = pgTable(
+export const sales = sqliteTable(
   "sales",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     customerId: integer("customer_id")
       .notNull()
       .references(() => customers.id),
-    saleDate: date("sale_date").notNull(),
+    saleDate: text("sale_date").notNull(),
     subtotalKobo: kobo("subtotal_kobo"),
     discountBasisPoints: integer("discount_basis_points").notNull().default(0),
     discountKobo: kobo("discount_kobo"),
     totalKobo: kobo("total_kobo"),
     amountPaidKobo: kobo("amount_paid_kobo"),
     amountDueKobo: kobo("amount_due_kobo"),
-    status: saleStatusEnum("status").notNull().default("completed"),
-    idempotencyKey: uuid("idempotency_key").notNull().unique(),
+    customerCreditKobo: integer("customer_credit_kobo").notNull().default(0),
+    status: text("status").notNull().default("completed"),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id),
@@ -140,10 +138,7 @@ export const sales = pgTable(
   (table) => [
     index("sales_customer_id_idx").on(table.customerId),
     index("sales_sale_date_idx").on(table.saleDate),
-    check(
-      "sales_discount_basis_points_range",
-      sql`${table.discountBasisPoints} between 0 and 10000`,
-    ),
+    check("sales_discount_basis_points_range", sql`${table.discountBasisPoints} between 0 and 10000`),
     check("sales_subtotal_non_negative", sql`${table.subtotalKobo} >= 0`),
     check(
       "sales_discount_within_subtotal",
@@ -154,20 +149,25 @@ export const sales = pgTable(
       sql`${table.totalKobo} = ${table.subtotalKobo} - ${table.discountKobo}`,
     ),
     check(
-      "sales_amount_paid_within_total",
-      sql`${table.amountPaidKobo} >= 0 and ${table.amountPaidKobo} <= ${table.totalKobo}`,
+      "sales_amount_paid_non_negative",
+      sql`${table.amountPaidKobo} >= 0`,
     ),
     check(
       "sales_amount_due_matches",
-      sql`${table.amountDueKobo} = ${table.totalKobo} - ${table.amountPaidKobo}`,
+      sql`${table.amountDueKobo} = max(${table.totalKobo} - ${table.amountPaidKobo}, 0)`,
+    ),
+    check("sales_customer_credit_matches", sql`${table.customerCreditKobo} = max(${table.amountPaidKobo} - ${table.totalKobo}, 0)`),
+    check(
+      "sales_status_valid",
+      sql`${table.status} IN ('completed', 'voided')`,
     ),
   ],
 );
 
-export const saleItems = pgTable(
+export const saleItems = sqliteTable(
   "sale_items",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     saleId: integer("sale_id")
       .notNull()
       .references(() => sales.id),
@@ -190,18 +190,18 @@ export const saleItems = pgTable(
   ],
 );
 
-export const auditLogs = pgTable(
+export const auditLogs = sqliteTable(
   "audit_logs",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     actorId: text("actor_id")
       .notNull()
       .references(() => user.id),
     action: text("action").notNull(),
     entityType: text("entity_type").notNull(),
     entityId: text("entity_id").notNull(),
-    changes: jsonb("changes").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    changes: text("changes").notNull(),
+    createdAt: integer("created_at").notNull(),
   },
   (table) => [
     index("audit_logs_entity_idx").on(table.entityType, table.entityId),
@@ -210,8 +210,8 @@ export const auditLogs = pgTable(
   ],
 );
 
-export const suppliers = pgTable("suppliers", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+export const suppliers = sqliteTable("suppliers", {
+  id: integer("id").primaryKey(),
   name: text("name").notNull(),
   phone: text("phone"),
   address: text("address"),
@@ -221,19 +221,48 @@ export const suppliers = pgTable("suppliers", {
   ...timestamps,
 });
 
-export const purchases = pgTable(
+export const companySettings = sqliteTable("company_settings", {
+  id: integer("id").primaryKey(),
+  companyName: text("company_name").notNull(),
+  tagline: text("tagline"),
+  address: text("address"),
+  phone: text("phone"),
+  email: text("email"),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+export const staffRecords = sqliteTable(
+  "staff_records",
+  {
+    id: integer("id").primaryKey(),
+    name: text("name").notNull(),
+    phone1: text("phone1").notNull(),
+    phone2: text("phone2"),
+    address: text("address").notNull(),
+    qualification: text("qualification"),
+    dateOfBirth: text("date_of_birth"),
+    guarantorName: text("guarantor_name"),
+    guarantorPhone: text("guarantor_phone"),
+    salaryKobo: integer("salary_kobo").notNull(),
+    ...timestamps,
+  },
+  (table) => [index("staff_records_name_idx").on(table.name)],
+);
+
+export const purchases = sqliteTable(
   "purchases",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     supplierId: integer("supplier_id")
       .notNull()
       .references(() => suppliers.id),
-    purchaseDate: date("purchase_date").notNull(),
+    purchaseDate: text("purchase_date").notNull(),
     totalKobo: kobo("total_kobo"),
     amountPaidKobo: kobo("amount_paid_kobo"),
     amountDueKobo: kobo("amount_due_kobo"),
-    status: purchaseStatusEnum("status").notNull().default("completed"),
-    idempotencyKey: uuid("idempotency_key").notNull().unique(),
+    supplierCreditKobo: integer("supplier_credit_kobo").notNull().default(0),
+    status: text("status").notNull().default("completed"),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id),
@@ -244,20 +273,25 @@ export const purchases = pgTable(
     index("purchases_purchase_date_idx").on(table.purchaseDate),
     check("purchases_total_positive", sql`${table.totalKobo} > 0`),
     check(
-      "purchases_amount_paid_within_total",
-      sql`${table.amountPaidKobo} >= 0 and ${table.amountPaidKobo} <= ${table.totalKobo}`,
+      "purchases_amount_paid_non_negative",
+      sql`${table.amountPaidKobo} >= 0`,
     ),
     check(
       "purchases_amount_due_matches",
-      sql`${table.amountDueKobo} = ${table.totalKobo} - ${table.amountPaidKobo}`,
+      sql`${table.amountDueKobo} = max(${table.totalKobo} - ${table.amountPaidKobo}, 0)`,
+    ),
+    check("purchases_supplier_credit_matches", sql`${table.supplierCreditKobo} = max(${table.amountPaidKobo} - ${table.totalKobo}, 0)`),
+    check(
+      "purchases_status_valid",
+      sql`${table.status} IN ('completed', 'voided')`,
     ),
   ],
 );
 
-export const purchaseItems = pgTable(
+export const purchaseItems = sqliteTable(
   "purchase_items",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     purchaseId: integer("purchase_id")
       .notNull()
       .references(() => purchases.id),
@@ -267,22 +301,25 @@ export const purchaseItems = pgTable(
     quantity: integer("quantity").notNull(),
   },
   (table) => [
-    unique("purchase_items_purchase_id_product_id_unique").on(table.purchaseId, table.productId),
+    unique("purchase_items_purchase_id_product_id_unique").on(
+      table.purchaseId,
+      table.productId,
+    ),
     index("purchase_items_product_id_idx").on(table.productId),
     check("purchase_items_quantity_positive", sql`${table.quantity} > 0`),
   ],
 );
 
-export const tasks = pgTable(
+export const tasks = sqliteTable(
   "tasks",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: integer("id").primaryKey(),
     userId: text("user_id")
       .notNull()
       .references(() => user.id),
     text: text("text").notNull(),
-    isDone: boolean("is_done").notNull().default(false),
-    completedAt: timestamp("completed_at", { withTimezone: true }),
+    isDone: integer("is_done").notNull().default(0),
+    completedAt: integer("completed_at"),
     ...timestamps,
   },
   (table) => [index("tasks_user_id_idx").on(table.userId)],

@@ -7,34 +7,45 @@ import { businessDayEnd, businessDayStart } from "@/lib/dates";
 
 export const AUDIT_PAGE_SIZE = 25;
 
-type AuditPageFilters = {
+type AuditFilters = {
   entityType: AuditEntityType | null;
   actorId: string | null;
   from: string | null;
   to: string | null;
+};
+
+type AuditPageFilters = AuditFilters & {
   page: number;
 };
 
-export async function getAuditPage({ entityType, actorId, from, to, page }: AuditPageFilters) {
-  const where = and(
+function auditWhere({ entityType, actorId, from, to }: AuditFilters) {
+  return and(
     entityType ? eq(auditLogs.entityType, entityType) : undefined,
     actorId ? eq(auditLogs.actorId, actorId) : undefined,
-    from ? gte(auditLogs.createdAt, businessDayStart(from)) : undefined,
-    to ? lt(auditLogs.createdAt, businessDayEnd(to)) : undefined,
+    from ? gte(auditLogs.createdAt, businessDayStart(from).getTime()) : undefined,
+    to ? lt(auditLogs.createdAt, businessDayEnd(to).getTime()) : undefined,
   );
+}
+
+function auditSelect() {
+  return db
+    .select({
+      id: auditLogs.id,
+      action: auditLogs.action,
+      entityId: auditLogs.entityId,
+      changes: auditLogs.changes,
+      createdAt: auditLogs.createdAt,
+      actorName: user.name,
+    })
+    .from(auditLogs)
+    .innerJoin(user, eq(auditLogs.actorId, user.id));
+}
+
+export async function getAuditPage({ page, ...filters }: AuditPageFilters) {
+  const where = auditWhere(filters);
 
   const [rows, [{ totalEntries }]] = await Promise.all([
-    db
-      .select({
-        id: auditLogs.id,
-        action: auditLogs.action,
-        entityId: auditLogs.entityId,
-        changes: auditLogs.changes,
-        createdAt: auditLogs.createdAt,
-        actorName: user.name,
-      })
-      .from(auditLogs)
-      .innerJoin(user, eq(auditLogs.actorId, user.id))
+    auditSelect()
       .where(where)
       .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
       .limit(AUDIT_PAGE_SIZE)
@@ -43,6 +54,12 @@ export async function getAuditPage({ entityType, actorId, from, to, page }: Audi
   ]);
 
   return { rows, totalEntries };
+}
+
+export function getAuditExport(filters: AuditFilters) {
+  return auditSelect()
+    .where(auditWhere(filters))
+    .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id));
 }
 
 export function getAuditActors() {

@@ -1,54 +1,54 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "sqlite",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1796165834598,
-      "tag": "0000_auth",
+      "version": "6",
+      "when": 1796765975873,
+      "tag": "0000_late_black_tarantula",
       "breakpoints": true
     },
     {
       "idx": 1,
-      "version": "7",
-      "when": 1796168297012,
-      "tag": "0001_sales",
+      "version": "6",
+      "when": 1797440400000,
+      "tag": "0001_staff_records",
       "breakpoints": true
     },
     {
       "idx": 2,
-      "version": "7",
-      "when": 1796169022813,
-      "tag": "0002_tasks",
+      "version": "6",
+      "when": 1797444000000,
+      "tag": "0002_product_feed_code",
       "breakpoints": true
     },
     {
       "idx": 3,
-      "version": "7",
-      "when": 1796170066456,
-      "tag": "0003_purchases",
+      "version": "6",
+      "when": 1797447600000,
+      "tag": "0003_company_settings",
       "breakpoints": true
     },
     {
       "idx": 4,
-      "version": "7",
-      "when": 1796178901158,
-      "tag": "0004_product_catalogue",
+      "version": "6",
+      "when": 1797451200000,
+      "tag": "0004_sale_customer_credit",
       "breakpoints": true
     },
     {
       "idx": 5,
-      "version": "7",
-      "when": 1796180350416,
-      "tag": "0005_audit_actor_index",
+      "version": "6",
+      "when": 1797454800000,
+      "tag": "0005_sales_allow_customer_credit",
       "breakpoints": true
     },
     {
       "idx": 6,
-      "version": "7",
-      "when": 1796198972621,
-      "tag": "0006_customer_profiles",
+      "version": "6",
+      "when": 1797458400000,
+      "tag": "0006_purchases_allow_supplier_credit",
       "breakpoints": true
     }
   ]
