@@ -152,6 +152,71 @@ describe("describeAuditEntry", () => {
     expect(view.summary).toBe("No phone number");
   });
 
+  it("describes a supplier added with contacts and products", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "supplier.created",
+        entityId: "1",
+        changes: {
+          name: "Agro Supplies Ltd",
+          description: "Feed wholesaler",
+          phone: "08031234567",
+          email: null,
+          address: null,
+          notes: null,
+          contacts: [{ name: "Ada Obi", phone: "08029876543", email: "ada@agro.ng" }],
+          productIds: [1],
+        },
+      }),
+      names,
+    );
+
+    expect(view.activity).toBe("Supplier added");
+    expect(view.record).toEqual({ label: "Agro Supplies Ltd", href: "/suppliers/1" });
+    expect(view.summary).toBe("Feed wholesaler · 08031234567");
+    expect(view.lines).toEqual(["Contact: Ada Obi · 08029876543 · ada@agro.ng", "Offers: Layer Feed"]);
+  });
+
+  it("reads suppliers added from the purchase form with only a name, phone and address", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "supplier.created",
+        entityId: "4",
+        changes: { name: "Mile 12 Traders", phone: null, address: "Mile 12" },
+      }),
+      names,
+    );
+
+    expect(view.activity).toBe("Supplier added");
+    expect(view.record).toEqual({ label: "Mile 12 Traders", href: "/suppliers/4" });
+    expect(view.summary).toBe("No phone number");
+    expect(view.lines).toEqual([]);
+  });
+
+  it("describes a supplier edit with field, contact and product changes", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "supplier.updated",
+        entityId: "1",
+        changes: {
+          phone: { from: null, to: "08031234567" },
+          contacts: { from: [], to: [{ name: "Ada Obi", phone: null, email: null }] },
+          productIds: { from: [5], to: [1] },
+        },
+      }),
+      names,
+    );
+
+    expect(view.activity).toBe("Supplier edited");
+    expect(view.record).toEqual({ label: "Agro Supplies Ltd", href: "/suppliers/1" });
+    expect(view.summary).toBe("Changed phone, contacts and products offered");
+    expect(view.details).toEqual([
+      { label: "Phone", value: "None → 08031234567" },
+      { label: "Contacts", value: "None → Ada Obi" },
+      { label: "Products offered", value: "Added Layer Feed. Removed PRD-0005" },
+    ]);
+  });
+
   it("shows the raw details when an entry has an unexpected shape", () => {
     const view = describeAuditEntry(
       parseAuditEntry({ action: "sale.created", entityId: "9", changes: { totalKobo: "lots" } }),
@@ -178,5 +243,20 @@ describe("collectAuditReferences", () => {
     expect(references.customerIds).toEqual(new Set([1]));
     expect(references.categoryIds).toEqual(new Set([1, 2]));
     expect(references.supplierIds).toEqual(new Set());
+  });
+});
+
+describe("collectAuditReferences for suppliers", () => {
+  it("gathers the supplier and every product added or removed", () => {
+    const references = collectAuditReferences([
+      parseAuditEntry({
+        action: "supplier.updated",
+        entityId: "3",
+        changes: { productIds: { from: [5], to: [1, 2] } },
+      }),
+    ]);
+
+    expect(references.supplierIds).toEqual(new Set([3]));
+    expect(references.productIds).toEqual(new Set([5, 1, 2]));
   });
 });

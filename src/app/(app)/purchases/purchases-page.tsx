@@ -92,7 +92,11 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                     </Link>
                   </td>
                   <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(purchase.purchaseDate)}</td>
-                  <td data-label="Supplier" className={cellClasses}>{purchase.supplierName}</td>
+                  <td data-label="Supplier" className={cellClasses}>
+                    <Link href={`/suppliers/${purchase.supplierId}`} className={rowLinkClasses}>
+                      {purchase.supplierName}
+                    </Link>
+                  </td>
                   <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{purchase.itemCount}</td>
                   <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(purchase.totalKobo)}</td>
                   <td data-label="Paid" className={numberCellClasses}>{formatKobo(purchase.amountPaidKobo)}</td>
