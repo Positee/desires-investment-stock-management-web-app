@@ -2,6 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PhoneField } from "@/components/ui/checked-text-field";
 import { TextField } from "@/components/ui/text-field";
 import type { ActionResult, FieldErrors } from "@/lib/action-result";
 import type { ContactInput, ContactOption } from "@/lib/contacts";
@@ -24,6 +25,7 @@ export function NewContactPanel({ kind, save, onCreated, onCancel }: NewContactP
   async function handleSave() {
     if (isSaving) return;
     setIsSaving(true);
+    setFieldErrors({});
     try {
       const result = await save({ name, phone, address });
       if (!result.ok) {
@@ -61,10 +63,9 @@ export function NewContactPanel({ kind, save, onCreated, onCancel }: NewContactP
         autoFocus
       />
       <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
+        <PhoneField
           id={`new-${kind}-phone`}
           label="Phone (optional)"
-          type="tel"
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           error={fieldErrors.phone}

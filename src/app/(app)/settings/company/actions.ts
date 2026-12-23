@@ -10,13 +10,13 @@ import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { COMPANY_SETTINGS_ID, DEFAULT_COMPANY_DETAILS } from "@/lib/company";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
-import { optionalEmail, optionalText } from "@/lib/validation";
+import { optionalEmail, optionalPhoneList, optionalText } from "@/lib/validation";
 
 const companyInput = z.object({
   companyName: z.string().trim().min(1, "Enter the company name.").max(160, "Keep the name under 160 characters."),
   tagline: optionalText(200, "tagline"),
   address: optionalText(500, "address"),
-  phone: optionalText(120, "phone numbers"),
+  phone: optionalPhoneList(120),
   email: optionalEmail,
   website: optionalText(200, "website"),
   registrationNumber: optionalText(40, "RC number"),

@@ -11,7 +11,7 @@ import {
   suppliers,
   user,
 } from "@/db/schema";
-import { normalizePhone } from "@/lib/customers";
+import { toPhoneSearch } from "@/lib/phone";
 
 export const SUPPLIERS_PAGE_SIZE = 20;
 const RECENT_PURCHASES_LIMIT = 20;
@@ -74,7 +74,7 @@ export function getSupplierOptions() {
 
 function searchCondition(search: string) {
   const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
-  const phone = normalizePhone(search);
+  const phone = toPhoneSearch(search);
   const phonePattern = phone ? `%${phone}%` : null;
   return or(
     ilike(suppliers.name, pattern),

@@ -1,18 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizePhone, projectedCreditUse } from "./customers";
-
-describe("normalizePhone", () => {
-  it("keeps the digits of local and international numbers", () => {
-    expect(normalizePhone("0803 123 4567")).toBe("08031234567");
-    expect(normalizePhone("+234 (803) 123-4567")).toBe("+2348031234567");
-  });
-
-  it("rejects text that is not a phone number", () => {
-    expect(normalizePhone("")).toBeNull();
-    expect(normalizePhone("call me")).toBeNull();
-    expect(normalizePhone("12345")).toBeNull();
-  });
-});
+import { projectedCreditUse } from "./customers";
 
 describe("projectedCreditUse", () => {
   it("has nothing to check when there is no limit", () => {

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { LoaderCircle, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
@@ -120,14 +121,12 @@ export function NewAccountForm({ staffWithoutAccounts }: NewAccountFormProps) {
               maxLength={STAFF_NAME_MAX_LENGTH}
               error={fieldErrors.name}
             />
-            <TextField
+            <PhoneField
               id="account-phone"
               name="phone"
               label="Phone number"
-              type="tel"
-              autoComplete="off"
               error={fieldErrors.phone}
-              hint="For example 0803 123 4567."
+              hint="Like 0803 123 4567 or +234 803 123 4567."
             />
             <TextAreaField
               id="account-address"
@@ -160,7 +159,7 @@ export function NewAccountForm({ staffWithoutAccounts }: NewAccountFormProps) {
           error={fieldErrors.username}
           hint="3 to 30 letters, numbers, dots, underscores or hyphens."
         />
-        <TextField id="account-email" name="email" label="Email" type="email" autoComplete="off" error={fieldErrors.email} />
+        <EmailField id="account-email" name="email" label="Email" error={fieldErrors.email} />
         <TextField
           id="account-password"
           name="password"
