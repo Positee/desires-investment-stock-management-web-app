@@ -26,7 +26,13 @@ export function PrintDocument({ company, title, isVoided = false, children }: Pr
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-6 border border-brand-espresso/10 bg-surface-white p-6 text-brand-black sm:p-10 print:max-w-none print:border-0 print:p-0">
       <header className="flex flex-wrap items-start justify-between gap-6 border-b border-brand-black pb-4 print:flex-nowrap">
         <div>
-          <Image src="/brand/desires-mark.png" alt="" width={176} height={176} loading="eager" className="size-14" />
+          <div aria-hidden className="inline-flex flex-col items-end">
+            <span className="flex items-baseline text-3xl leading-none font-bold text-brand-orange italic">
+              <Image src="/brand/desires-d.png" alt="" width={111} height={66} loading="eager" className="h-7 w-auto" />
+              esires
+            </span>
+            <span className="text-xs font-medium text-brand-orange">Investment Limited</span>
+          </div>
           <p className="mt-2 text-xl font-bold">{company.companyName}</p>
           {company.tagline && <p className="text-sm font-medium">{company.tagline}</p>}
         </div>

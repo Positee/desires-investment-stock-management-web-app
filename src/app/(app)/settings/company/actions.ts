@@ -1,16 +1,16 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { companySettings } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
-import { COMPANY_SETTINGS_ID } from "@/lib/company";
+import { COMPANY_SETTINGS_ID, DEFAULT_COMPANY_DETAILS } from "@/lib/company";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
 import { optionalEmail, optionalText } from "@/lib/validation";
-import { getCompanyDetails } from "./queries";
 
 const companyInput = z.object({
   companyName: z.string().trim().min(1, "Enter the company name.").max(160, "Keep the name under 160 characters."),
@@ -37,19 +37,24 @@ export async function saveCompanySettings(input: CompanyInput): Promise<ActionRe
   }
 
   const next = parsed.data;
-  const current = await getCompanyDetails();
-  const changes = Object.fromEntries(
-    (Object.keys(next) as (keyof typeof next)[])
-      .filter((field) => next[field] !== current[field])
-      .map((field) => [field, { from: current[field], to: next[field] }]),
-  );
-  if (Object.keys(changes).length === 0) return { ok: true, data: null };
-
   await db.transaction(async (tx) => {
     await tx
       .insert(companySettings)
-      .values({ id: COMPANY_SETTINGS_ID, ...next })
-      .onConflictDoUpdate({ target: companySettings.id, set: { ...next, updatedAt: new Date() } });
+      .values({ id: COMPANY_SETTINGS_ID, ...DEFAULT_COMPANY_DETAILS })
+      .onConflictDoNothing();
+    const [current] = await tx
+      .select()
+      .from(companySettings)
+      .where(eq(companySettings.id, COMPANY_SETTINGS_ID))
+      .for("update");
+    const changes = Object.fromEntries(
+      (Object.keys(next) as (keyof typeof next)[])
+        .filter((field) => next[field] !== current[field])
+        .map((field) => [field, { from: current[field], to: next[field] }]),
+    );
+    if (Object.keys(changes).length === 0) return;
+
+    await tx.update(companySettings).set(next).where(eq(companySettings.id, COMPANY_SETTINGS_ID));
     await recordAudit(tx, {
       actorId: currentUser.id,
       action: AUDIT_ACTIONS.companyUpdated,

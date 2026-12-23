@@ -42,7 +42,7 @@ export function StaffForm({ initialValues, staffId }: StaffFormProps) {
       }
       router.push("/staff");
     } catch {
-      setFormError("The staff record wasn't saved. Check your connection and try again.");
+      setFormError("We couldn't confirm the staff record was saved. Check the staff list before trying again.");
       setIsSaving(false);
     }
   }

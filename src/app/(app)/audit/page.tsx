@@ -26,7 +26,7 @@ import {
   describeAuditEntry,
   parseAuditEntry,
 } from "@/lib/audit-entries";
-import { businessToday, formatBusinessDateTime } from "@/lib/dates";
+import { businessToday, formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
 import { requireSuperAdmin } from "@/lib/session";
 import { auditFilterQuery, isReversedRange, readAuditFilters } from "./filters";
 import { AUDIT_PAGE_SIZE, getAuditActors, getAuditNames, getAuditPage } from "./queries";
@@ -51,6 +51,14 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
   const entries = rows.map((row) => ({ ...row, parsed: parseAuditEntry(row) }));
   const names = await getAuditNames(collectAuditReferences(entries.map((entry) => entry.parsed)));
 
+  const printedFilters = [
+    `Area: ${entityType ? AUDIT_ENTITY_LABELS[entityType] : "Everything"}`,
+    `Person: ${actors.find((actor) => actor.id === actorId)?.name ?? "Everyone"}`,
+    !isRangeReversed && from && `From: ${formatIsoDate(from)}`,
+    !isRangeReversed && to && `To: ${formatIsoDate(to)}`,
+    `This page shows ${rows.length} of ${totalEntries} entries`,
+  ].filter(Boolean);
+
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -70,6 +78,8 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
           </div>
         }
       />
+
+      <p className="hidden text-sm print:block">{printedFilters.join(" · ")}</p>
 
       <Form
         action="/audit"

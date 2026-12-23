@@ -52,18 +52,18 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col items-start gap-2">
-        {purchase.status === "voided" && (
-          <span className="inline-flex rounded-full bg-status-error/10 px-2.5 py-0.5 text-xs font-medium text-status-error">
-            Voided
-          </span>
-        )}
-        <h1 className="font-heading text-3xl text-brand-espresso">{formatPurchaseReference(purchase.id)}</h1>
-        <p className="text-brand-brown">
-          {formatIsoDate(purchase.purchaseDate)} ·{" "}
-          <Link href={`/suppliers/${purchase.supplierId}`} className={linkClasses}>
-            {purchase.supplierName}
-          </Link>
-        </p>
+          {purchase.status === "voided" && (
+            <span className="inline-flex rounded-full bg-status-error/10 px-2.5 py-0.5 text-xs font-medium text-status-error">
+              Voided
+            </span>
+          )}
+          <h1 className="font-heading text-3xl text-brand-espresso">{formatPurchaseReference(purchase.id)}</h1>
+          <p className="text-brand-brown">
+            {formatIsoDate(purchase.purchaseDate)} ·{" "}
+            <Link href={`/suppliers/${purchase.supplierId}`} className={linkClasses}>
+              {purchase.supplierName}
+            </Link>
+          </p>
         </div>
         <ButtonLink href={`/purchases/${purchase.id}/supply-note`} variant="secondary">
           <Printer className="size-5" aria-hidden />

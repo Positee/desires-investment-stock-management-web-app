@@ -18,11 +18,11 @@ export function PaginationNav({ label, basePath, page, pageCount, query }: Pagin
     `${basePath}?${new URLSearchParams({ ...query, page: String(targetPage) })}`;
 
   return (
-    <nav aria-label={label} className="flex items-center justify-between text-sm print:hidden">
+    <nav aria-label={label} className="flex items-center justify-between text-sm">
       <p className="text-brand-brown">
         Page {page} of {pageCount}
       </p>
-      <div className="flex gap-2">
+      <div className="flex gap-2 print:hidden">
         {page > 1 && (
           <Link href={pageHref(page - 1)} className={pageLinkClasses}>
             Previous

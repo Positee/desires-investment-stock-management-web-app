@@ -58,7 +58,7 @@ async function purchasesSheet(range: ReportRange) {
 async function stockSheet() {
   const { rows, summary } = await getStockReport();
   return {
-    name: "Stock",
+    name: "Active stock",
     columns: [
       text("Product", 32),
       text("Sold per"),

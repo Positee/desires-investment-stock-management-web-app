@@ -7,6 +7,7 @@ import { businessDayEnd, businessDayStart } from "@/lib/dates";
 import { isReversedRange, type AuditFilters } from "./filters";
 
 export const AUDIT_PAGE_SIZE = 25;
+export const AUDIT_EXPORT_LIMIT = 10_000;
 
 function auditConditions(filters: AuditFilters) {
   const { entityType, actorId, from, to } = filters;
@@ -47,7 +48,8 @@ export async function getAuditPage(filters: AuditFilters, page: number) {
 }
 
 export async function getAuditExport(filters: AuditFilters) {
-  return selectAuditEntries(filters);
+  const rows = await selectAuditEntries(filters).limit(AUDIT_EXPORT_LIMIT + 1);
+  return { rows: rows.slice(0, AUDIT_EXPORT_LIMIT), isTruncated: rows.length > AUDIT_EXPORT_LIMIT };
 }
 
 export function getAuditActors() {
