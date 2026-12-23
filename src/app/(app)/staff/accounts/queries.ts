@@ -1,7 +1,7 @@
 import "server-only";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { user } from "@/db/schema";
+import { staffRecords, user } from "@/db/schema";
 
 export function getUserAccounts() {
   return db
@@ -14,7 +14,9 @@ export function getUserAccounts() {
       email: user.email,
       role: user.role,
       banned: user.banned,
+      staffId: staffRecords.id,
     })
     .from(user)
+    .leftJoin(staffRecords, eq(staffRecords.userId, user.id))
     .orderBy(asc(user.name), asc(user.id));
 }

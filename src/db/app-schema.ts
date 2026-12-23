@@ -316,6 +316,9 @@ export const staffRecords = pgTable(
   "staff_records",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .unique()
+      .references(() => user.id),
     name: text("name").notNull(),
     phone: text("phone").notNull(),
     secondPhone: text("second_phone"),

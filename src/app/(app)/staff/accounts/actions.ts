@@ -5,25 +5,22 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { account, session, user } from "@/db/schema";
+import { account, session, staffRecords, user } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { auth, USERNAME_PATTERN } from "@/lib/auth";
 import { EMAIL_MAX_LENGTH } from "@/lib/customers";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
-import { STAFF_NAME_MAX_LENGTH } from "@/lib/staff";
-import { requiredPhone } from "@/lib/validation";
+import { staffInput } from "../staff-input";
 
-const accountInput = z.object({
-  name: z.string().trim().min(1, "Enter the person's name.").max(STAFF_NAME_MAX_LENGTH),
+const credentials = z.object({
   username: z
     .string()
     .trim()
     .min(3, "Username must be at least 3 characters.")
     .max(30, "Username must be at most 30 characters.")
     .regex(USERNAME_PATTERN, "Use only letters, numbers, underscores, dots and hyphens."),
-  phone: requiredPhone("Enter the person's phone number."),
   email: z.string().trim().max(EMAIL_MAX_LENGTH).pipe(z.email("Enter an email like name@example.com.")),
   password: z
     .string()
@@ -31,8 +28,17 @@ const accountInput = z.object({
     .max(128, "Password must be at most 128 characters."),
 });
 
+const accountInput = z.discriminatedUnion("staff", [
+  credentials.extend({
+    staff: z.literal("new"),
+    ...staffInput.pick({ name: true, phone: true, address: true, salary: true }).shape,
+  }),
+  credentials.extend({ staff: z.literal("existing"), staffId: z.number().int().positive() }),
+]);
+
 const CREDENTIAL_PROVIDER_ID = "credential";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can manage user accounts.";
+const UNAVAILABLE_STAFF_ERROR = "This staff member already has an account or no longer exists.";
 const DUPLICATE_USERNAME_ERROR = "Another account already uses this username.";
 const DUPLICATE_EMAIL_ERROR = "Another account already uses this email.";
 
@@ -46,12 +52,22 @@ export async function createStaffAccount(
   if (!parsed.success) {
     return { ok: false, error: "Check the account details.", fieldErrors: toFieldErrors(parsed.error) };
   }
-  const { name, username, phone, email, password } = parsed.data;
+  const details = parsed.data;
+  const { username, email, password } = details;
   const passwordHash = await (await auth.$context).password.hash(password);
   const accountId = crypto.randomUUID();
 
   try {
-    await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx): Promise<ActionResult<{ username: string }>> => {
+      const [existingRecord] =
+        details.staff === "existing"
+          ? await tx.select().from(staffRecords).where(eq(staffRecords.id, details.staffId)).for("update")
+          : [];
+      if (details.staff === "existing" && (!existingRecord || existingRecord.userId)) {
+        return { ok: false, error: "Check the account details.", fieldErrors: { staffId: UNAVAILABLE_STAFF_ERROR } };
+      }
+      const { name, phone } = details.staff === "new" ? details : existingRecord;
+
       await tx.insert(user).values({
         id: accountId,
         name,
@@ -68,6 +84,33 @@ export async function createStaffAccount(
         userId: accountId,
         password: passwordHash,
       });
+      if (details.staff === "new") {
+        const record = {
+          name,
+          phone,
+          secondPhone: null,
+          address: details.address,
+          qualification: null,
+          dateOfBirth: null,
+          guarantorName: null,
+          guarantorAddress: null,
+          guarantorPhone: null,
+          salaryKobo: details.salary,
+        };
+        const [created] = await tx
+          .insert(staffRecords)
+          .values({ ...record, userId: accountId, createdById: currentUser.id })
+          .returning({ id: staffRecords.id });
+        await recordAudit(tx, {
+          actorId: currentUser.id,
+          action: AUDIT_ACTIONS.staffCreated,
+          entityType: "staff",
+          entityId: created.id,
+          changes: record,
+        });
+      } else {
+        await tx.update(staffRecords).set({ userId: accountId }).where(eq(staffRecords.id, details.staffId));
+      }
       await recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.accountCreated,
@@ -75,7 +118,10 @@ export async function createStaffAccount(
         entityId: accountId,
         changes: { name, username },
       });
+      return { ok: true, data: { username } };
     });
+    refresh();
+    return result;
   } catch (error) {
     if (isUniqueViolation(error, "user_username_unique")) {
       return { ok: false, error: "Check the account details.", fieldErrors: { username: DUPLICATE_USERNAME_ERROR } };
@@ -85,9 +131,6 @@ export async function createStaffAccount(
     }
     throw error;
   }
-
-  refresh();
-  return { ok: true, data: { username } };
 }
 
 export async function setAccountDisabled(accountId: string, disable: boolean): Promise<ActionResult<null>> {

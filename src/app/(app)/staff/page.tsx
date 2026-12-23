@@ -57,6 +57,7 @@ export default async function StaffRecordsPage() {
               <tr>
                 <th scope="col" className={headerCellClasses}>Name</th>
                 <th scope="col" className={headerCellClasses}>Phone</th>
+                <th scope="col" className={headerCellClasses}>Username</th>
                 <th scope="col" className={headerCellClasses}>Address</th>
                 <th scope="col" className={headerCellClasses}>Qualification</th>
                 <th scope="col" className={headerCellClasses}>Date of birth</th>
@@ -76,6 +77,7 @@ export default async function StaffRecordsPage() {
                   <td data-label="Phone" className={cellClasses}>
                     {[person.phone, person.secondPhone].filter(Boolean).join(", ")}
                   </td>
+                  <td data-label="Username" className={cellClasses}>{person.username ?? "No account"}</td>
                   <td data-label="Address" className={cellClasses}>{person.address}</td>
                   <td data-label="Qualification" className={cellClasses}>{person.qualification ?? "—"}</td>
                   <td data-label="Date of birth" className={`${cellClasses} whitespace-nowrap`}>

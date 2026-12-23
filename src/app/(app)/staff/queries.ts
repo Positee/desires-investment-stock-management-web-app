@@ -1,7 +1,7 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { staffRecords } from "@/db/schema";
+import { staffRecords, user } from "@/db/schema";
 
 const staffColumns = {
   id: staffRecords.id,
@@ -18,7 +18,19 @@ const staffColumns = {
 };
 
 export function getStaffRecords() {
-  return db.select(staffColumns).from(staffRecords).orderBy(asc(staffRecords.name), asc(staffRecords.id));
+  return db
+    .select({ ...staffColumns, username: user.displayUsername })
+    .from(staffRecords)
+    .leftJoin(user, eq(user.id, staffRecords.userId))
+    .orderBy(asc(staffRecords.name), asc(staffRecords.id));
+}
+
+export function getStaffWithoutAccounts() {
+  return db
+    .select({ id: staffRecords.id, name: staffRecords.name })
+    .from(staffRecords)
+    .where(isNull(staffRecords.userId))
+    .orderBy(asc(staffRecords.name), asc(staffRecords.id));
 }
 
 export async function getStaffRecord(staffId: number) {

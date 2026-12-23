@@ -3,11 +3,21 @@
 import { useState, type FormEvent } from "react";
 import { LoaderCircle, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
+import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
+import { formatStaffCode, STAFF_ADDRESS_MAX_LENGTH, STAFF_NAME_MAX_LENGTH } from "@/lib/staff";
 import { createStaffAccount } from "./actions";
 
-export function NewAccountForm() {
+const NEW_STAFF = "new";
+
+type NewAccountFormProps = {
+  staffWithoutAccounts: { id: number; name: string }[];
+};
+
+export function NewAccountForm({ staffWithoutAccounts }: NewAccountFormProps) {
+  const [selectedStaff, setSelectedStaff] = useState(NEW_STAFF);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [createdUsername, setCreatedUsername] = useState<string | null>(null);
@@ -32,19 +42,30 @@ export function NewAccountForm() {
     setIsSaving(true);
 
     try {
-      const result = await createStaffAccount({
-        name: String(formData.get("name")),
+      const credentials = {
         username: String(formData.get("username")),
-        phone: String(formData.get("phone")),
         email: String(formData.get("email")),
         password,
-      });
+      };
+      const result = await createStaffAccount(
+        selectedStaff === NEW_STAFF
+          ? {
+              ...credentials,
+              staff: "new",
+              name: String(formData.get("name")),
+              phone: String(formData.get("phone")),
+              address: String(formData.get("address")),
+              salary: String(formData.get("salary")),
+            }
+          : { ...credentials, staff: "existing", staffId: Number(selectedStaff) },
+      );
       if (!result.ok) {
         setFormError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
         return;
       }
       form.reset();
+      setSelectedStaff(NEW_STAFF);
       setCreatedUsername(result.data.username);
     } catch {
       setFormError("We couldn't confirm the account was created. Refresh the page to check before trying again.");
@@ -64,9 +85,71 @@ export function NewAccountForm() {
           <h2 id="new-account-heading" className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">
             Add staff account
           </h2>
-          <p className="mt-2 text-sm text-brand-brown">They sign in with the username and password you set here.</p>
+          <p className="mt-2 text-sm text-brand-brown">
+            They sign in with the username and password you set here. Every account belongs to a staff record.
+          </p>
         </div>
-        <TextField id="account-name" name="name" label="Name" autoComplete="off" error={fieldErrors.name} />
+        <SelectField
+          id="account-staff"
+          name="staff"
+          label="Staff member"
+          value={selectedStaff}
+          onChange={(event) => setSelectedStaff(event.target.value)}
+          error={fieldErrors.staffId}
+          hint={
+            selectedStaff === NEW_STAFF
+              ? "Their staff record is created with the account. You can add guarantor details later."
+              : "Their name and phone number come from their staff record."
+          }
+          className="sm:col-span-2"
+        >
+          <option value={NEW_STAFF}>New staff member</option>
+          {staffWithoutAccounts.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.name} ({formatStaffCode(person.id)})
+            </option>
+          ))}
+        </SelectField>
+        {selectedStaff === NEW_STAFF && (
+          <>
+            <TextField
+              id="account-name"
+              name="name"
+              label="Name"
+              autoComplete="off"
+              maxLength={STAFF_NAME_MAX_LENGTH}
+              error={fieldErrors.name}
+            />
+            <TextField
+              id="account-phone"
+              name="phone"
+              label="Phone number"
+              type="tel"
+              autoComplete="off"
+              error={fieldErrors.phone}
+              hint="For example 0803 123 4567."
+            />
+            <TextAreaField
+              id="account-address"
+              name="address"
+              label="Address"
+              maxLength={STAFF_ADDRESS_MAX_LENGTH}
+              error={fieldErrors.address}
+              className="sm:col-span-2"
+            />
+            <TextField
+              id="account-salary"
+              name="salary"
+              label="Salary"
+              inputMode="decimal"
+              startAdornment="₦"
+              placeholder="0.00"
+              autoComplete="off"
+              error={fieldErrors.salary}
+              className="sm:col-span-2"
+            />
+          </>
+        )}
         <TextField
           id="account-username"
           name="username"
@@ -76,15 +159,6 @@ export function NewAccountForm() {
           spellCheck={false}
           error={fieldErrors.username}
           hint="3 to 30 letters, numbers, dots, underscores or hyphens."
-        />
-        <TextField
-          id="account-phone"
-          name="phone"
-          label="Phone number"
-          type="tel"
-          autoComplete="off"
-          error={fieldErrors.phone}
-          hint="For example 0803 123 4567."
         />
         <TextField id="account-email" name="email" label="Email" type="email" autoComplete="off" error={fieldErrors.email} />
         <TextField

@@ -9,7 +9,8 @@ import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { businessToday } from "@/lib/dates";
 import { STAFF_ADDRESS_MAX_LENGTH, STAFF_NAME_MAX_LENGTH, STAFF_QUALIFICATION_MAX_LENGTH } from "@/lib/staff";
-import { saveStaffRecord, type StaffInput } from "./actions";
+import { saveStaffRecord } from "./actions";
+import type { StaffInput } from "./staff-input";
 
 export type StaffFormValues = Record<keyof StaffInput, string>;
 

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   cellClasses,
   headerCellClasses,
   primaryCellClasses,
+  rowLinkClasses,
   tableBodyClasses,
   tableClasses,
   tableHeadClasses,
@@ -12,6 +14,8 @@ import {
 } from "@/components/ui/table-styles";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/permissions";
 import { requireSuperAdmin } from "@/lib/session";
+import { formatStaffCode } from "@/lib/staff";
+import { getStaffWithoutAccounts } from "../queries";
 import { AccountStatusButton } from "./account-status-button";
 import { NewAccountForm } from "./new-account-form";
 import { getUserAccounts } from "./queries";
@@ -22,13 +26,13 @@ export const instant = false;
 
 export default async function UserAccountsPage() {
   await requireSuperAdmin();
-  const accounts = await getUserAccounts();
+  const [accounts, staffWithoutAccounts] = await Promise.all([getUserAccounts(), getStaffWithoutAccounts()]);
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="User accounts" description="The accounts staff use to sign in." />
 
-      <NewAccountForm />
+      <NewAccountForm staffWithoutAccounts={staffWithoutAccounts} />
 
       <section aria-labelledby="accounts-heading" className="flex flex-col gap-4">
         <h2 id="accounts-heading" className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">
@@ -52,7 +56,17 @@ export default async function UserAccountsPage() {
                 const isDisabled = Boolean(account.banned);
                 return (
                   <tr key={account.id} className={tableRowClasses}>
-                    <td className={`${primaryCellClasses} font-medium`}>{account.name}</td>
+                    <td className={`${primaryCellClasses} font-medium`}>
+                      {account.name}
+                      {account.staffId && (
+                        <Link
+                          href={`/staff/${account.staffId}/edit`}
+                          className={`block w-fit text-xs font-normal text-brand-brown ${rowLinkClasses}`}
+                        >
+                          {formatStaffCode(account.staffId)}
+                        </Link>
+                      )}
+                    </td>
                     <td data-label="Username" className={cellClasses}>
                       {account.displayUsername ?? account.username ?? "—"}
                     </td>
