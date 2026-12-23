@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { Combobox } from "@/components/ui/combobox";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
@@ -129,21 +130,16 @@ export function SupplierForm({ initialValues, products, cancelHref, supplierId }
           hint="For example: wholesale rice and beans distributor, delivers from Mile 12."
         />
         <div className="grid gap-6 sm:grid-cols-2">
-          <TextField
+          <PhoneField
             id="supplier-phone"
             label="Phone number (optional)"
-            type="tel"
-            autoComplete="off"
-            placeholder="0803 123 4567"
             value={values.phone}
             onChange={(event) => setValue("phone", event.target.value)}
             error={fieldErrors.phone}
           />
-          <TextField
+          <EmailField
             id="supplier-email"
             label="Email (optional)"
-            type="email"
-            autoComplete="off"
             value={values.email}
             onChange={(event) => setValue("email", event.target.value)}
             error={fieldErrors.email}
@@ -174,20 +170,16 @@ export function SupplierForm({ initialValues, products, cancelHref, supplierId }
               onChange={(event) => updateContact(contact.key, { name: event.target.value })}
               error={fieldErrors[`contacts.${index}.name`]}
             />
-            <TextField
+            <PhoneField
               id={`supplier-contact-${contact.key}-phone`}
               label="Phone (optional)"
-              type="tel"
-              autoComplete="off"
               value={contact.phone}
               onChange={(event) => updateContact(contact.key, { phone: event.target.value })}
               error={fieldErrors[`contacts.${index}.phone`]}
             />
-            <TextField
+            <EmailField
               id={`supplier-contact-${contact.key}-email`}
               label="Email (optional)"
-              type="email"
-              autoComplete="off"
               value={contact.email}
               onChange={(event) => updateContact(contact.key, { email: event.target.value })}
               error={fieldErrors[`contacts.${index}.email`]}

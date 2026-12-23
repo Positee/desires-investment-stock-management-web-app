@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { optionalEmail, optionalPhone } from "./validation";
+import { optionalEmail, optionalPhone, optionalPhoneList, requiredEmail, requiredPhone } from "./validation";
 
 describe("optionalPhone", () => {
   it("treats an empty or missing phone as no phone", () => {
@@ -26,5 +26,39 @@ describe("optionalEmail", () => {
 
   it("rejects an email without a domain", () => {
     expect(optionalEmail.safeParse("ada@").success).toBe(false);
+  });
+});
+
+describe("requiredPhone", () => {
+  const phone = requiredPhone("Enter the customer's phone number.");
+
+  it("saves every format as the same 11 digits", () => {
+    expect(phone.parse("+234 803 123 4567")).toBe("08031234567");
+    expect(optionalPhone.parse("2348031234567")).toBe("08031234567");
+  });
+
+  it("says whether the number is missing or wrong", () => {
+    expect(phone.safeParse(" ").error?.issues[0].message).toBe("Enter the customer's phone number.");
+    expect(phone.safeParse("080312345678").error?.issues[0].message).toBe("Enter 11 digits. This has 12.");
+  });
+});
+
+describe("requiredEmail", () => {
+  it("saves emails in lowercase so the same address can't be used twice", () => {
+    expect(requiredEmail.parse(" Ada@Agro.NG ")).toBe("ada@agro.ng");
+    expect(optionalEmail.parse("Ada@Agro.NG")).toBe("ada@agro.ng");
+  });
+
+  it("refuses an empty or incomplete email", () => {
+    expect(requiredEmail.safeParse("").success).toBe(false);
+    expect(requiredEmail.safeParse("ada@gmail").success).toBe(false);
+  });
+});
+
+describe("optionalPhoneList", () => {
+  it("keeps valid numbers as typed and refuses a wrong one", () => {
+    expect(optionalPhoneList(120).parse("0701 393 3606, 0803 716 4233")).toBe("0701 393 3606, 0803 716 4233");
+    expect(optionalPhoneList(120).parse("")).toBeNull();
+    expect(optionalPhoneList(120).safeParse("0701 393 3606, 0803").success).toBe(false);
   });
 });

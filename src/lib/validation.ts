@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { EMAIL_MAX_LENGTH, normalizePhone } from "./customers";
 import { businessToday } from "./dates";
+import { findEmailProblem } from "./email";
 import { parseNairaToKobo } from "./money";
+import { findPhoneListProblem, parsePhone } from "./phone";
 
 const MAX_LINE_QUANTITY = 1_000_000;
 
@@ -13,38 +14,41 @@ export const optionalText = (maxLength: number, label: string) =>
     .optional()
     .transform((value) => value || null);
 
+export const requiredEmail = z.string().transform((value, context) => {
+  const error = findEmailProblem(value);
+  if (error) {
+    context.addIssue({ code: "custom", message: error });
+    return z.NEVER;
+  }
+  return value.trim().toLowerCase();
+});
+
 export const optionalEmail = z
   .string()
-  .trim()
-  .max(EMAIL_MAX_LENGTH)
-  .refine((value) => !value || z.email().safeParse(value).success, "Enter an email like name@example.com.")
   .optional()
-  .transform((value) => value || null);
+  .transform((value) => value?.trim() || null)
+  .pipe(requiredEmail.nullable());
+
+export const requiredPhone = (missingMessage: string) =>
+  z.string().transform((value, context) => {
+    const parsed = parsePhone(value);
+    if (!parsed.ok) {
+      context.addIssue({ code: "custom", message: value.trim() ? parsed.error : missingMessage });
+      return z.NEVER;
+    }
+    return parsed.phone;
+  });
 
 export const optionalPhone = z
   .string()
   .optional()
-  .transform((value, context) => {
-    if (!value?.trim()) return null;
-    const phone = normalizePhone(value);
-    if (!phone) {
-      context.addIssue({ code: "custom", message: "Enter a phone number like 0803 123 4567, or leave it empty." });
-      return z.NEVER;
-    }
-    return phone;
-  });
+  .transform((value) => value?.trim() || null)
+  .pipe(requiredPhone("Enter a phone number.").nullable());
 
-export const requiredPhone = (missingMessage: string) =>
-  z.string().transform((value, context) => {
-    const phone = normalizePhone(value);
-    if (!phone) {
-      context.addIssue({
-        code: "custom",
-        message: value.trim() ? "Enter a phone number like 0803 123 4567." : missingMessage,
-      });
-      return z.NEVER;
-    }
-    return phone;
+export const optionalPhoneList = (maxLength: number) =>
+  optionalText(maxLength, "phone numbers").superRefine((value, context) => {
+    const error = value && findPhoneListProblem(value);
+    if (error) context.addIssue({ code: "custom", message: error });
   });
 
 export const nairaAmount = (message: string) =>

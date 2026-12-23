@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, max, or, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, saleItems, sales, user } from "@/db/schema";
-import { normalizePhone, type CustomerType } from "@/lib/customers";
+import type { CustomerType } from "@/lib/customers";
+import { toPhoneSearch } from "@/lib/phone";
 
 export const CUSTOMERS_PAGE_SIZE = 20;
 const RECENT_SALES_LIMIT = 20;
@@ -55,7 +56,7 @@ export async function getCustomerOptions() {
 
 function searchCondition(search: string) {
   const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
-  const phone = normalizePhone(search);
+  const phone = toPhoneSearch(search);
   return or(
     ilike(customers.name, pattern),
     ilike(customers.email, pattern),
