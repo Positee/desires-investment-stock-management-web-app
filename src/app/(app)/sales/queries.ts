@@ -1,9 +1,20 @@
 import "server-only";
-import { asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { customers, products, saleItems, sales, user } from "@/db/schema";
 
 export const SALES_PAGE_SIZE = 20;
+
+const sameDaySales = alias(sales, "same_day_sales");
+
+function dailySequence() {
+  const earlierSales = db
+    .select({ value: count() })
+    .from(sameDaySales)
+    .where(and(eq(sameDaySales.saleDate, sales.saleDate), lte(sameDaySales.id, sales.id)));
+  return sql`(${earlierSales})`.mapWith(Number);
+}
 
 export async function getSalesPage(page: number) {
   const [rows, [{ totalSales }]] = await Promise.all([
@@ -11,6 +22,7 @@ export async function getSalesPage(page: number) {
       .select({
         id: sales.id,
         saleDate: sales.saleDate,
+        dailySequence: dailySequence(),
         customerId: sales.customerId,
         customerName: customers.name,
         totalKobo: sales.totalKobo,
@@ -40,6 +52,7 @@ export async function getSale(saleId: number) {
       .select({
         id: sales.id,
         saleDate: sales.saleDate,
+        dailySequence: dailySequence(),
         customerId: sales.customerId,
         customerName: customers.name,
         customerPhone: customers.phone,

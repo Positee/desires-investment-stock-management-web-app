@@ -16,7 +16,7 @@ export default async function CompanySettingsPage() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Company settings"
-        description="The details printed at the top of receipts, supply notes and price lists."
+        description="The details printed at the top of receipts, purchase orders and price lists."
       />
       <CompanyForm details={details} />
     </div>
