@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, max, or, sql, sum } from "drizzle-orm";
+import { and, asc, between, count, desc, eq, ilike, isNotNull, isNull, max, or, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, saleBalanceEntries, saleItems, sales, user } from "@/db/schema";
 import type { CustomerType } from "@/lib/customers";
 import { toPhoneSearch } from "@/lib/phone";
+import type { ReportRange } from "@/lib/reports";
 
 export const CUSTOMERS_PAGE_SIZE = 20;
 const RECENT_SALES_LIMIT = 20;
@@ -136,6 +137,24 @@ export async function getCustomer(customerId: number) {
     .leftJoin(customerSales, eq(customerSales.customerId, customers.id))
     .where(eq(customers.id, customerId));
   return customer && withoutMissingTotals(customer);
+}
+
+export async function getCustomerActivity(customerId: number, { from, to }: ReportRange) {
+  const [activity] = await db
+    .select({
+      boughtKobo: sum(sales.totalKobo).mapWith(Number),
+      paidKobo: sum(sales.amountPaidKobo).mapWith(Number),
+      dueKobo: sum(sales.amountDueKobo).mapWith(Number),
+      saleCount: count(),
+    })
+    .from(sales)
+    .where(and(eq(sales.customerId, customerId), eq(sales.status, "completed"), between(sales.saleDate, from, to)));
+  return {
+    boughtKobo: activity.boughtKobo ?? 0,
+    paidKobo: activity.paidKobo ?? 0,
+    dueKobo: activity.dueKobo ?? 0,
+    saleCount: activity.saleCount,
+  };
 }
 
 export function getRecentCustomerSales(customerId: number) {

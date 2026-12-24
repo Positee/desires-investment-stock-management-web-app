@@ -75,6 +75,12 @@ export function parseIsoDate(text: string) {
   return Number.isNaN(start.getTime()) || toBusinessDate(start) !== text ? null : text;
 }
 
+export function startOfWeek(isoDate: string) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  return new Date(date.getTime() - daysSinceMonday * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
+}
+
 export function businessDayStart(isoDate: string) {
   return new Date(`${isoDate}T00:00:00${BUSINESS_UTC_OFFSET}`);
 }

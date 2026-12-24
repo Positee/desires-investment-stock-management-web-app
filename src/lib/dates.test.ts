@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessDayEnd, businessDayStart, formatBusinessTime, formatLongDate, formatNumericDate, parseIsoDate } from "./dates";
+import { businessDayEnd, businessDayStart, formatBusinessTime, formatLongDate, formatNumericDate, parseIsoDate, startOfWeek } from "./dates";
 
 describe("business days", () => {
   it("starts and ends a day at midnight in Lagos", () => {
@@ -12,6 +12,15 @@ describe("business days", () => {
     expect(parseIsoDate("2026-02-30")).toBeNull();
     expect(parseIsoDate("2/12/2026")).toBeNull();
     expect(parseIsoDate("")).toBeNull();
+  });
+});
+
+describe("startOfWeek", () => {
+  it("goes back to Monday, across months and years", () => {
+    expect(startOfWeek("2026-12-24")).toBe("2026-12-21");
+    expect(startOfWeek("2026-12-21")).toBe("2026-12-21");
+    expect(startOfWeek("2026-12-27")).toBe("2026-12-21");
+    expect(startOfWeek("2027-01-01")).toBe("2026-12-28");
   });
 });
 

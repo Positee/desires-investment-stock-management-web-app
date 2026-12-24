@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
-import Form from "next/form";
 import Image from "next/image";
 import { ChartColumn } from "lucide-react";
 import { ExportMenu } from "@/components/export-menu";
-import { Button } from "@/components/ui/button";
+import { DateRangeForm } from "@/components/date-range-form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { denseTableClasses, tableClasses, tableWrapperClasses } from "@/components/ui/table-styles";
-import { TextField } from "@/components/ui/text-field";
 import { businessToday, formatIsoDate } from "@/lib/dates";
 import type { ReportKind, ReportRange } from "@/lib/reports";
 import { getCompanyDetails } from "../settings/company/queries";
@@ -53,29 +51,7 @@ export async function ReportPage({ kind, title, description, range, stats, isEmp
       />
 
       {range && (
-        <Form action={`/reports/${kind}`} className="flex flex-wrap items-start gap-4 print:hidden">
-          <TextField
-            key={`from-${range.from}`}
-            id="report-from"
-            name="from"
-            label="From"
-            type="date"
-            max={businessToday()}
-            defaultValue={range.from}
-          />
-          <TextField
-            key={`to-${range.to}`}
-            id="report-to"
-            name="to"
-            label="To"
-            type="date"
-            max={businessToday()}
-            defaultValue={range.to}
-          />
-          <Button type="submit" variant="secondary" className="h-14">
-            Show report
-          </Button>
-        </Form>
+        <DateRangeForm action={`/reports/${kind}`} range={range} submitLabel="Show report" />
       )}
 
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4 print:grid-flow-col print:auto-cols-fr print:grid-cols-none">

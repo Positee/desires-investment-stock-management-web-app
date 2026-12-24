@@ -20,13 +20,15 @@ import {
 import { formatBusinessDateTime, formatIsoDate, toBusinessDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
 import { ROLES } from "@/lib/permissions";
+import { readReportRange } from "@/lib/reports";
 import { formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { CustomerTypeBadge } from "../customer-type-badge";
 import { ArchiveButton } from "../../archive-button";
 import { setCustomerArchived } from "../actions";
-import { getCustomer, getCustomerWriteOffs, getRecentCustomerSales } from "../queries";
+import { getCustomer, getCustomerActivity, getCustomerWriteOffs, getRecentCustomerSales } from "../queries";
 import { WriteOffBalanceButton } from "../write-off-balance-button";
+import { CustomerActivity } from "./customer-activity";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -35,13 +37,16 @@ export const instant = false;
 const linkClasses =
   "rounded-md text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
 
-export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
+export default async function CustomerPage({ params, searchParams }: PageProps<"/customers/[id]">) {
   const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const customerId = Number((await params).id);
   if (!Number.isSafeInteger(customerId) || customerId < 1) notFound();
 
-  const [customer, recentSales, writeOffs] = await Promise.all([
+  const { from, to } = await searchParams;
+  const range = readReportRange(from, to);
+  const [customer, activity, recentSales, writeOffs] = await Promise.all([
     getCustomer(customerId),
+    getCustomerActivity(customerId, range),
     getRecentCustomerSales(customerId),
     getCustomerWriteOffs(customerId),
   ]);
@@ -117,6 +122,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </div>
         ))}
       </dl>
+
+      <CustomerActivity customerId={customer.id} range={range} activity={activity} />
 
       <div className="grid gap-8 lg:grid-cols-[20rem_1fr] lg:items-start">
         <section

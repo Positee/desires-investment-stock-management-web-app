@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMargin, readReportRange, summariseProfit } from "./reports";
+import { formatMargin, listQuickRanges, readReportRange, summariseProfit } from "./reports";
 
 describe("readReportRange", () => {
   const today = "2026-12-23";
@@ -18,6 +18,16 @@ describe("readReportRange", () => {
 
   it("puts a reversed range the right way round", () => {
     expect(readReportRange("2026-12-20", "2026-12-05", today)).toEqual({ from: "2026-12-05", to: "2026-12-20" });
+  });
+});
+
+describe("listQuickRanges", () => {
+  it("runs from the start of the week, month and year to today", () => {
+    expect(listQuickRanges("2026-12-24")).toEqual([
+      { label: "This week", from: "2026-12-21", to: "2026-12-24" },
+      { label: "This month", from: "2026-12-01", to: "2026-12-24" },
+      { label: "This year", from: "2026-01-01", to: "2026-12-24" },
+    ]);
   });
 });
 
