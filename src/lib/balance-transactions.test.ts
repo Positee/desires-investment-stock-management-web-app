@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ transaction: vi.fn() }));
+const mocks = vi.hoisted(() => ({ transaction: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
 vi.mock("@/db", () => ({ db: { transaction: mocks.transaction } }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => ({ id: "user-1", role: "super_admin" }) }));
 
@@ -57,6 +57,7 @@ const record = {
 beforeEach(() => {
   writes.length = 0;
   mocks.transaction.mockReset();
+  mocks.refresh.mockReset();
 });
 
 describe.each([
@@ -89,6 +90,17 @@ describe.each([
       error: expect.stringContaining("The amount due changed"),
     });
     expect(writes).toEqual([]);
+  });
+
+  it("refuses when nothing is owed and leaves the page alone so the message stays visible", async () => {
+    setUpDatabase([{ ...record, amountPaidKobo: 100_000, amountDueKobo: 0 }], []);
+
+    expect(await recordPayment(1, payment)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("was not recorded"),
+    });
+    expect(writes).toEqual([]);
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it("accepts a retry without paying twice", async () => {

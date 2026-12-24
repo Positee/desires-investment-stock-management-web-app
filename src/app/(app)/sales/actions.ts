@@ -293,10 +293,10 @@ export async function recordSalePayment(saleId: number, input: PaymentInput): Pr
       }
 
       if (current.amountDueKobo === 0) {
-        throw new SaleRejectedError("Nothing is owed on this sale any more.");
+        throw new SaleRejectedError("This payment was not recorded, because nothing is owed on this sale any more.");
       }
       if (current.amountDueKobo !== expectedAmountDueKobo) {
-        throw new SaleRejectedError("The amount due changed while this form was open. Check the new amount, then record the payment again.");
+        throw new SaleRejectedError("The amount due changed while this form was open. Close it to see the new amount, then record the payment again.");
       }
 
       const amountPaidKobo = current.amountPaidKobo + amount;
@@ -328,7 +328,6 @@ export async function recordSalePayment(saleId: number, input: PaymentInput): Pr
     });
   } catch (error) {
     if (error instanceof SaleRejectedError) {
-      refresh();
       return { ok: false, error: error.message, fieldErrors: error.fieldErrors };
     }
     throw error;

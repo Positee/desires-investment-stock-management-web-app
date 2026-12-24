@@ -9,9 +9,9 @@ const PANEL_WIDTH = 256;
 const itemClasses =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-surface-cream focus-visible:outline-2 focus-visible:outline-brand-orange";
 
-type ExportMenuProps = { path: string; query?: Record<string, string> };
+type ExportMenuProps = { path: string; query?: Record<string, string>; printNote?: string };
 
-export function ExportMenu({ path, query = {} }: ExportMenuProps) {
+export function ExportMenu({ path, query = {}, printNote }: ExportMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isAlignedRight, setIsAlignedRight] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -63,12 +63,17 @@ export function ExportMenu({ path, query = {} }: ExportMenuProps) {
           <FileText className="size-4 shrink-0 text-brand-brown" aria-hidden />
           <span>
             Download PDF
-            <span className="block text-xs font-normal text-brand-brown">Choose “Save as PDF” in the print window</span>
+            <span className="block text-xs font-normal text-brand-brown">
+              Choose “Save as PDF” in the print window{printNote && `. ${printNote}`}
+            </span>
           </span>
         </button>
         <button type="button" onClick={print} className={itemClasses}>
           <Printer className="size-4 shrink-0 text-brand-brown" aria-hidden />
-          Print
+          <span>
+            Print
+            {printNote && <span className="block text-xs font-normal text-brand-brown">{printNote}</span>}
+          </span>
         </button>
         <a href={exportUrl(path, query, "xlsx")} download onClick={() => setIsOpen(false)} className={itemClasses}>
           <FileSpreadsheet className="size-4 shrink-0 text-brand-brown" aria-hidden />

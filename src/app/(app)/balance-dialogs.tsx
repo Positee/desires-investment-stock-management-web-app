@@ -57,6 +57,7 @@ export function RecordPaymentButton({ amountDueKobo, creditLabel, isCompact, rec
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isAwaitingRetry, setIsAwaitingRetry] = useState(false);
+  const [wasRefused, setWasRefused] = useState(false);
 
   const amountKobo = parseNairaToKobo(amount);
   const { amountDueKobo: remainingKobo, creditKobo } = splitBalance(amountDueKobo, amountKobo ?? 0);
@@ -66,6 +67,7 @@ export function RecordPaymentButton({ amountDueKobo, creditLabel, isCompact, rec
     setAmount("");
     setAmountError(undefined);
     setError(null);
+    setWasRefused(false);
   }
 
   function close() {
@@ -73,8 +75,8 @@ export function RecordPaymentButton({ amountDueKobo, creditLabel, isCompact, rec
     if (isAwaitingRetry) {
       if (!window.confirm("This payment wasn't confirmed. Check the payment list before recording it again.")) return;
       setIsAwaitingRetry(false);
-      router.refresh();
     }
+    if (isAwaitingRetry || wasRefused) router.refresh();
     setIdempotencyKey(null);
   }
 
@@ -90,6 +92,7 @@ export function RecordPaymentButton({ amountDueKobo, creditLabel, isCompact, rec
       if (!result.ok) {
         setError(result.error);
         setAmountError(result.fieldErrors?.amount);
+        setWasRefused(true);
         return;
       }
       setIdempotencyKey(null);

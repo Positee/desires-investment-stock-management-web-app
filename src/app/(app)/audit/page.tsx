@@ -68,7 +68,11 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
         title="Audit log"
         description="Every change to money, stock, prices and records: who made it and when."
         actions={
-          <ExportMenu path="/api/audit" query={filterQuery} />
+          <ExportMenu
+            path="/api/audit"
+            query={filterQuery}
+            printNote={totalEntries > rows.length ? "Covers this page only" : undefined}
+          />
         }
       />
 

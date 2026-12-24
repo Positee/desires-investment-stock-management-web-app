@@ -29,15 +29,15 @@ export async function GET(request: NextRequest) {
     rows: [
       ...(isTruncated ? [[TRUNCATED_NOTICE]] : []),
       ...entries.map((entry) => {
-      const view = describeAuditEntry(entry.parsed, names);
-      return [
-        formatBusinessDateTime(entry.createdAt),
-        entry.actorName,
-        view.activity,
-        view.record.label,
-        view.summary,
-        [...view.details.map((detail) => `${detail.label}: ${detail.value}`), ...view.lines].join("\n"),
-      ];
+        const view = describeAuditEntry(entry.parsed, names);
+        return [
+          formatBusinessDateTime(entry.createdAt),
+          entry.actorName,
+          view.activity,
+          view.record.label,
+          view.summary,
+          [...view.details.map((detail) => `${detail.label}: ${detail.value}`), ...view.lines].join("\n"),
+        ];
       }),
     ],
   });
