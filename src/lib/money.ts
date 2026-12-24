@@ -28,6 +28,11 @@ export function parseNairaToKobo(input: string): number | null {
   return Number.isSafeInteger(kobo) ? kobo : null;
 }
 
+export function formatMoneyInput(input: string) {
+  const [whole, ...fraction] = input.replaceAll(",", "").split(".");
+  return [whole.replace(/\B(?=(\d{3})+(?!\d))/g, ","), ...fraction].join(".");
+}
+
 export function parsePercentToBasisPoints(input: string): number | null {
   const percent = input.trim();
   if (!PERCENT_PATTERN.test(percent)) return null;

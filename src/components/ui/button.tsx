@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import Link from "next/link";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
+type ButtonSize = "regular" | "small";
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary: "bg-brand-orange text-brand-black hover:bg-brand-tan",
@@ -9,23 +10,30 @@ const variantClasses: Record<ButtonVariant, string> = {
   ghost: "text-brand-brown hover:bg-brand-espresso/5",
 };
 
-export function buttonClasses(variant: ButtonVariant = "primary") {
-  return `inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]}`;
+const sizeClasses: Record<ButtonSize, string> = {
+  regular: "h-12 px-6",
+  small: "h-9 px-4 text-sm whitespace-nowrap",
+};
+
+export function buttonClasses(variant: ButtonVariant = "primary", size: ButtonSize = "regular") {
+  return `inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange disabled:cursor-not-allowed disabled:opacity-60 ${sizeClasses[size]} ${variantClasses[variant]}`;
 }
 
 export function Button({
   variant,
+  size,
   className,
   type = "button",
   ...buttonProps
-}: ComponentProps<"button"> & { variant?: ButtonVariant }) {
-  return <button type={type} className={`${buttonClasses(variant)} ${className ?? ""}`} {...buttonProps} />;
+}: ComponentProps<"button"> & { variant?: ButtonVariant; size?: ButtonSize }) {
+  return <button type={type} className={`${buttonClasses(variant, size)} ${className ?? ""}`} {...buttonProps} />;
 }
 
 export function ButtonLink({
   variant,
+  size,
   className,
   ...linkProps
-}: ComponentProps<typeof Link> & { variant?: ButtonVariant }) {
-  return <Link className={`${buttonClasses(variant)} ${className ?? ""}`} {...linkProps} />;
+}: ComponentProps<typeof Link> & { variant?: ButtonVariant; size?: ButtonSize }) {
+  return <Link className={`${buttonClasses(variant, size)} ${className ?? ""}`} {...linkProps} />;
 }

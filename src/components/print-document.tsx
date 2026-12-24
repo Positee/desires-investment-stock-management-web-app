@@ -9,13 +9,21 @@ export const documentCellClasses = "border border-brand-black px-1.5 py-1 max-md
 export const documentIndexHeaderClasses = `${documentCellClasses} w-[0.62in] text-center max-md:w-8`;
 export const documentNumberCellClasses = `${documentCellClasses} text-right whitespace-nowrap`;
 
+const COMPANY_LOGO_URL = "/brand/desires-mark.png";
+
 type PrintDocumentProps = {
   company: CompanyDetails;
+  logoUrl?: string | null;
   className?: string;
   children: ReactNode;
 };
 
-export function PrintDocument({ company, className = "font-document text-[12pt]", children }: PrintDocumentProps) {
+export function PrintDocument({
+  company,
+  logoUrl = COMPANY_LOGO_URL,
+  className = "font-document text-[12pt]",
+  children,
+}: PrintDocumentProps) {
   const contactLines = [
     company.address,
     company.phone && `Tel: ${company.phone}`,
@@ -29,14 +37,19 @@ export function PrintDocument({ company, className = "font-document text-[12pt]"
       className={`mx-auto w-full max-w-[8.5in] border border-brand-espresso/10 bg-surface-white p-5 leading-snug text-brand-black sm:px-[0.62in] sm:py-[0.55in] print:max-w-none print:border-0 print:p-0 ${className}`}
     >
       <header className="grid items-start gap-4 border-b border-brand-black/20 pb-3.5 max-md:justify-items-center max-md:text-center md:grid-cols-[0.8in_1fr_1.95in] print:grid-cols-[0.8in_1fr_1.95in]">
-        <Image
-          src="/brand/desires-mark.png"
-          alt=""
-          width={176}
-          height={176}
-          loading="eager"
-          className="size-[0.72in] print:[print-color-adjust:exact]"
-        />
+        {logoUrl ? (
+          <Image
+            src={logoUrl}
+            alt=""
+            width={176}
+            height={176}
+            loading="eager"
+            unoptimized={logoUrl !== COMPANY_LOGO_URL}
+            className="size-[0.72in] object-contain print:[print-color-adjust:exact]"
+          />
+        ) : (
+          <span aria-hidden />
+        )}
         <div className="text-center font-bold">
           <p className="text-[16pt] leading-tight uppercase">{company.companyName}</p>
           {company.tagline && <p className="mt-2 text-[12pt] uppercase italic">({company.tagline})</p>}

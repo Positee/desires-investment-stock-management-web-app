@@ -11,6 +11,7 @@ import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { SUPPLIER_DESCRIPTION_MAX_LENGTH, SUPPLIER_NOTES_MAX_LENGTH } from "@/lib/suppliers";
 import { NewProductPanel } from "../new-product-panel";
+import { PictureField, type PictureChoice } from "../products/picture-field";
 import { createSupplierProfile, updateSupplier } from "./actions";
 
 export type SupplierContactDraft = {
@@ -37,6 +38,7 @@ type SupplierFormProps = {
   initialValues: SupplierFormValues;
   products: ProductChoice[];
   cancelHref: string;
+  currentLogoUrl?: string | null;
   supplierId?: number;
 };
 
@@ -53,9 +55,16 @@ const emptyContactDraft = (): SupplierContactDraft => ({
   email: "",
 });
 
-export function SupplierForm({ initialValues, products, cancelHref, supplierId }: SupplierFormProps) {
+export function SupplierForm({
+  initialValues,
+  products,
+  cancelHref,
+  currentLogoUrl = null,
+  supplierId,
+}: SupplierFormProps) {
   const router = useRouter();
   const [values, setValues] = useState(initialValues);
+  const [logo, setLogo] = useState<PictureChoice>("keep");
   const [productChoices, setProductChoices] = useState(products);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -92,6 +101,7 @@ export function SupplierForm({ initialValues, products, cancelHref, supplierId }
     const input = {
       ...values,
       contacts: values.contacts.map(({ name, phone, email }) => ({ name, phone, email })),
+      logo: typeof logo === "object" ? logo.blob : logo,
     };
 
     try {
@@ -152,6 +162,19 @@ export function SupplierForm({ initialValues, products, cancelHref, supplierId }
           onChange={(event) => setValue("address", event.target.value)}
           error={fieldErrors.address}
         />
+        <div className="max-w-60">
+          <PictureField
+            id="supplier-logo"
+            label="Logo (optional)"
+            alt="Supplier logo"
+            hint="Printed at the top of this supplier's price list."
+            isWholePictureShown
+            currentPictureUrl={currentLogoUrl}
+            value={logo}
+            onChange={setLogo}
+            error={fieldErrors.logo}
+          />
+        </div>
       </fieldset>
 
       <fieldset disabled={isSaving} aria-labelledby="supplier-contacts-heading" className={panelClasses}>

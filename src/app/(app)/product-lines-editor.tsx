@@ -4,9 +4,10 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
-import { formatKobo } from "@/lib/money";
+import { formatKobo, formatNairaInput, parseNairaToKobo } from "@/lib/money";
 import { formatQuantity } from "@/lib/products";
 import { NewProductPanel } from "./new-product-panel";
 import type { ProductOption } from "./products/actions";
@@ -15,12 +16,14 @@ export type ProductLineDraft = {
   key: string;
   productId: number | null;
   quantity: string;
+  unitPrice: string;
 };
 
 export const createLineDraft = (key: string = crypto.randomUUID()): ProductLineDraft => ({
   key,
   productId: null,
   quantity: "1",
+  unitPrice: "",
 });
 
 export const FIRST_LINE_KEY = "line-1";
@@ -38,12 +41,14 @@ export function withCreatedProducts(products: ProductOption[], createdProducts: 
   );
 }
 
-export function describeProduct(product: ProductOption) {
+export function describeProduct(product: ProductOption, hasUnitPrices = false) {
   const stock =
     product.stockQuantity === 0
       ? "Out of stock"
       : `${formatQuantity(product.stockQuantity, product.packageType)} in stock`;
-  return `${formatKobo(product.salesPriceKobo)} per ${product.packageType} · ${stock}`;
+  if (!hasUnitPrices) return `${formatKobo(product.salesPriceKobo)} per ${product.packageType} · ${stock}`;
+  if (product.purchasePriceKobo === undefined) return `Sold per ${product.packageType} · ${stock}`;
+  return `Cost price ${formatKobo(product.purchasePriceKobo)} per ${product.packageType} · ${stock}`;
 }
 
 type ProductLinesEditorProps = {
@@ -56,6 +61,7 @@ type ProductLinesEditorProps = {
   serverErrors: FieldErrors;
   findQuantityProblem?: (product: ProductOption, quantity: string) => string | undefined;
   newProductNote?: string;
+  hasUnitPrices?: boolean;
 };
 
 export function ProductLinesEditor({
@@ -68,6 +74,7 @@ export function ProductLinesEditor({
   serverErrors,
   findQuantityProblem,
   newProductNote,
+  hasUnitPrices = false,
 }: ProductLinesEditorProps) {
   const [addingProductForLine, setAddingProductForLine] = useState<string | null>(null);
   const productsById = new Map(products.map((product) => [product.id, product]));
@@ -75,6 +82,14 @@ export function ProductLinesEditor({
 
   function updateLine(key: string, changes: Partial<ProductLineDraft>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...changes } : line)));
+  }
+
+  function chooseProduct({ key, productId }: ProductLineDraft, product: ProductOption | undefined) {
+    if (product && product.id === productId) return;
+    updateLine(key, {
+      productId: product?.id ?? null,
+      unitPrice: product?.purchasePriceKobo === undefined ? "" : formatNairaInput(product.purchasePriceKobo),
+    });
   }
 
   return (
@@ -91,9 +106,18 @@ export function ProductLinesEditor({
           (product && findQuantityProblem?.(product, line.quantity)) ??
           serverErrors[`items.${index}.quantity`];
 
+        const unitPriceKobo = parseNairaToKobo(line.unitPrice);
+        const unitPriceError =
+          line.unitPrice.trim() && unitPriceKobo === null
+            ? "Enter an amount like 12,500.00."
+            : serverErrors[`items.${index}.unitPrice`];
+        const lineTotalKobo = unitPriceKobo === null ? null : unitPriceKobo * Number(line.quantity);
+
         return (
           <div key={line.key} className="flex flex-col gap-5">
-            <div className="grid items-start gap-4 sm:grid-cols-[1fr_9rem_auto]">
+            <div
+              className={`grid items-start gap-4 ${hasUnitPrices ? "sm:grid-cols-[1fr_7rem_11rem_auto]" : "sm:grid-cols-[1fr_9rem_auto]"}`}
+            >
               <Combobox
                 id={`${idPrefix}-line-${line.key}-product`}
                 label={`Product ${index + 1}`}
@@ -103,14 +127,14 @@ export function ProductLinesEditor({
                   .map((option) => ({
                     value: option.id,
                     label: option.name,
-                    description: describeProduct(option),
+                    description: describeProduct(option, hasUnitPrices),
                   }))}
                 selectedValue={line.productId}
-                onSelect={(productId) => updateLine(line.key, { productId })}
+                onSelect={(productId) => chooseProduct(line, productsById.get(productId))}
                 createLabel="Add new product"
                 onCreate={() => setAddingProductForLine(line.key)}
                 error={serverErrors[`items.${index}.productId`]}
-                hint={product ? describeProduct(product) : undefined}
+                hint={product ? describeProduct(product, hasUnitPrices) : undefined}
               />
               <TextField
                 id={`${idPrefix}-line-${line.key}-quantity`}
@@ -120,6 +144,20 @@ export function ProductLinesEditor({
                 onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
                 error={quantityError}
               />
+              {hasUnitPrices && (
+                <MoneyField
+                  id={`${idPrefix}-line-${line.key}-unit-price`}
+                  label="Unit price"
+                  value={line.unitPrice}
+                  onValueChange={(unitPrice) => updateLine(line.key, { unitPrice })}
+                  error={unitPriceError}
+                  hint={
+                    lineTotalKobo !== null && Number.isSafeInteger(lineTotalKobo) && lineTotalKobo > 0
+                      ? `Comes to ${formatKobo(lineTotalKobo)}`
+                      : undefined
+                  }
+                />
+              )}
               {lines.length > 1 && (
                 <button
                   type="button"
@@ -138,7 +176,7 @@ export function ProductLinesEditor({
                 onCancel={() => setAddingProductForLine(null)}
                 onCreated={(created) => {
                   onProductCreated(created);
-                  updateLine(line.key, { productId: created.id });
+                  chooseProduct(line, created);
                   setAddingProductForLine(null);
                 }}
               />

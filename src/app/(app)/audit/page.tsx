@@ -1,9 +1,11 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { ChevronRight, FileSpreadsheet, Filter, ScrollText, SearchX } from "lucide-react";
-import { PrintButton } from "@/components/print-button";
-import { Button, buttonClasses, ButtonLink } from "@/components/ui/button";
+import { ChevronRight, Filter, ScrollText, SearchX } from "lucide-react";
+import { ExportMenu } from "@/components/export-menu";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { DayHeadingRow } from "@/components/ui/day-heading-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
@@ -26,7 +28,7 @@ import {
   describeAuditEntry,
   parseAuditEntry,
 } from "@/lib/audit-entries";
-import { businessToday, formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
+import { businessToday, formatBusinessTime, formatIsoDate, toBusinessDate } from "@/lib/dates";
 import { requireSuperAdmin } from "@/lib/session";
 import { auditFilterQuery, isReversedRange, readAuditFilters } from "./filters";
 import { AUDIT_PAGE_SIZE, getAuditActors, getAuditNames, getAuditPage } from "./queries";
@@ -46,6 +48,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
   const page = parsePageParam(params.page);
   const isFiltered = Boolean(entityType || actorId || from || to);
   const filterQuery = auditFilterQuery(filters);
+  const today = businessToday();
 
   const { rows, totalEntries } = await getAuditPage(filters, page);
   const entries = rows.map((row) => ({ ...row, parsed: parseAuditEntry(row) }));
@@ -65,17 +68,11 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
         title="Audit log"
         description="Every change to money, stock, prices and records: who made it and when."
         actions={
-          <div className="flex flex-wrap gap-3 print:hidden">
-            <PrintButton />
-            <a
-              href={`/api/audit?${new URLSearchParams(filterQuery)}`}
-              download
-              className={buttonClasses("secondary")}
-            >
-              <FileSpreadsheet className="size-5" aria-hidden />
-              Download Excel
-            </a>
-          </div>
+          <ExportMenu
+            path="/api/audit"
+            query={filterQuery}
+            printNote={totalEntries > rows.length ? "Covers this page only" : undefined}
+          />
         }
       />
 
@@ -149,7 +146,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
           <table className={`${tableClasses} md:min-w-4xl print:min-w-0 print:text-xs`}>
             <thead className={tableHeadClasses}>
               <tr>
-                <th scope="col" className={headerCellClasses}>When</th>
+                <th scope="col" className={headerCellClasses}>Time</th>
                 <th scope="col" className={headerCellClasses}>Who</th>
                 <th scope="col" className={headerCellClasses}>Activity</th>
                 <th scope="col" className={headerCellClasses}>Record</th>
@@ -157,64 +154,69 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
-              {entries.map((entry) => {
+              {entries.map((entry, index) => {
+                const day = toBusinessDate(entry.createdAt);
+                const isNewDay = index === 0 || toBusinessDate(entries[index - 1].createdAt) !== day;
                 const view = describeAuditEntry(entry.parsed, names);
                 const hasMore = view.details.length > 0 || view.lines.length > 0;
 
                 return (
-                  <tr key={entry.id} className={`${tableRowClasses} align-top`}>
-                    <td data-label="When" className={`${cellClasses} whitespace-nowrap text-brand-brown tabular-nums`}>
-                      {formatBusinessDateTime(entry.createdAt)}
-                    </td>
-                    <td data-label="Who" className={`${cellClasses} whitespace-nowrap`}>{entry.actorName}</td>
-                    <td className={`${primaryCellClasses} whitespace-nowrap font-medium max-md:order-first`}>{view.activity}</td>
-                    <td data-label="Record" className={`${cellClasses} min-w-40`}>
-                      {view.record.href ? (
-                        <Link
-                          href={view.record.href}
-                          className="rounded-md font-medium text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
-                        >
-                          {view.record.label}
-                        </Link>
-                      ) : (
-                        <span className="font-medium">{view.record.label}</span>
-                      )}
-                    </td>
-                    <td className="w-full px-4 py-3 max-md:p-0 max-md:pt-1">
-                      {hasMore ? (
-                        <details className="group">
-                          <summary className="flex cursor-pointer list-none items-start gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange [&::-webkit-details-marker]:hidden">
-                            <ChevronRight
-                              className="mt-0.5 size-4 shrink-0 text-brand-orange transition-transform group-open:rotate-90 motion-reduce:transition-none"
-                              aria-hidden
-                            />
-                            <span>{view.summary}</span>
-                          </summary>
-                          <div className="mt-3 ml-6 flex flex-col gap-3 rounded-2xl bg-surface-cream p-4">
-                            {view.details.length > 0 && (
-                              <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
-                                {view.details.map((detail) => (
-                                  <div key={detail.label} className="contents">
-                                    <dt className="text-brand-brown">{detail.label}</dt>
-                                    <dd className="break-words whitespace-pre-line">{detail.value}</dd>
-                                  </div>
-                                ))}
-                              </dl>
-                            )}
-                            {view.lines.length > 0 && (
-                              <ul className="flex flex-col gap-1 border-t border-brand-espresso/10 pt-3">
-                                {view.lines.map((line) => (
-                                  <li key={line}>{line}</li>
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                        </details>
-                      ) : (
-                        <span className="ml-6 block">{view.summary}</span>
-                      )}
-                    </td>
-                  </tr>
+                  <Fragment key={entry.id}>
+                    {isNewDay && <DayHeadingRow label={day === today ? "Today" : formatIsoDate(day)} columnCount={5} />}
+                    <tr className={`${tableRowClasses} align-top`}>
+                      <td data-label="Time" className={`${cellClasses} whitespace-nowrap text-brand-brown tabular-nums`}>
+                        {formatBusinessTime(entry.createdAt)}
+                      </td>
+                      <td data-label="Who" className={`${cellClasses} whitespace-nowrap`}>{entry.actorName}</td>
+                      <td className={`${primaryCellClasses} whitespace-nowrap font-medium max-md:order-first`}>{view.activity}</td>
+                      <td data-label="Record" className={`${cellClasses} min-w-40`}>
+                        {view.record.href ? (
+                          <Link
+                            href={view.record.href}
+                            className="rounded-md font-medium text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
+                          >
+                            {view.record.label}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">{view.record.label}</span>
+                        )}
+                      </td>
+                      <td className="w-full px-4 py-3 max-md:p-0 max-md:pt-1">
+                        {hasMore ? (
+                          <details className="group">
+                            <summary className="flex cursor-pointer list-none items-start gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange [&::-webkit-details-marker]:hidden">
+                              <ChevronRight
+                                className="mt-0.5 size-4 shrink-0 text-brand-orange transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                                aria-hidden
+                              />
+                              <span>{view.summary}</span>
+                            </summary>
+                            <div className="mt-3 ml-6 flex flex-col gap-3 rounded-2xl bg-surface-cream p-4">
+                              {view.details.length > 0 && (
+                                <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+                                  {view.details.map((detail) => (
+                                    <div key={detail.label} className="contents">
+                                      <dt className="text-brand-brown">{detail.label}</dt>
+                                      <dd className="break-words whitespace-pre-line">{detail.value}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              )}
+                              {view.lines.length > 0 && (
+                                <ul className="flex flex-col gap-1 border-t border-brand-espresso/10 pt-3">
+                                  {view.lines.map((line) => (
+                                    <li key={line}>{line}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          </details>
+                        ) : (
+                          <span className="ml-6 block">{view.summary}</span>
+                        )}
+                      </td>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

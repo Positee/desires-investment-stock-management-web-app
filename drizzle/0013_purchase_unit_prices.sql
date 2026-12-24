@@ -1,0 +1,2 @@
+ALTER TABLE "purchase_items" ADD COLUMN "unit_price_kobo" bigint;--> statement-breakpoint
+ALTER TABLE "purchase_items" ADD CONSTRAINT "purchase_items_unit_price_non_negative" CHECK ("purchase_items"."unit_price_kobo" >= 0);

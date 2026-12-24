@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/table-styles";
 import { formatKobo } from "@/lib/money";
 import { formatQuantity } from "@/lib/products";
-import { readReportRange } from "@/lib/reports";
+import { formatMargin, readReportRange } from "@/lib/reports";
 import { requireSuperAdmin } from "@/lib/session";
 import { getProfitabilityReport } from "../queries";
 import { ReportPage } from "../report-page";
@@ -28,12 +28,13 @@ export default async function ProfitabilityReportPage({ searchParams }: PageProp
     <ReportPage
       kind="profitability"
       title="Profitability report"
-      description="Product figures are before discounts, which apply to whole sales."
+      description="Product figures are before discounts, which apply to whole sales. Transport is shown on its own and isn't part of the profit."
       range={range}
       isEmpty={rows.length === 0}
       stats={[
         { label: "Sales before discounts", value: formatKobo(summary.salesKobo) },
         { label: "Discounts given", value: formatKobo(summary.discountKobo) },
+        { label: "Transport charged", value: formatKobo(summary.transportKobo) },
         { label: "Cost", value: formatKobo(summary.costKobo) },
         { label: "Profit after discounts", value: formatKobo(summary.profitKobo) },
       ]}
@@ -45,6 +46,7 @@ export default async function ProfitabilityReportPage({ searchParams }: PageProp
           <th scope="col" className={`${headerCellClasses} text-right`}>Sales</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Cost</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Profit before discounts</th>
+          <th scope="col" className={`${headerCellClasses} text-right`}>Margin</th>
         </tr>
       </thead>
       <tbody className={tableBodyClasses}>
@@ -55,6 +57,7 @@ export default async function ProfitabilityReportPage({ searchParams }: PageProp
             <td data-label="Sales" className={numberCellClasses}>{formatKobo(row.salesKobo)}</td>
             <td data-label="Cost" className={numberCellClasses}>{formatKobo(row.costKobo)}</td>
             <td data-label="Profit before discounts" className={numberCellClasses}>{formatKobo(row.profitKobo)}</td>
+            <td data-label="Margin" className={numberCellClasses}>{formatMargin(row.profitKobo, row.salesKobo)}</td>
           </tr>
         ))}
       </tbody>

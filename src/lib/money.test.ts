@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatDocumentAmount, formatDocumentPrice, formatKobo, parseNairaToKobo, parsePercentToBasisPoints } from "./money";
+import {
+  formatDocumentAmount,
+  formatDocumentPrice,
+  formatKobo,
+  formatMoneyInput,
+  parseNairaToKobo,
+  parsePercentToBasisPoints,
+} from "./money";
 
 describe("parseNairaToKobo", () => {
   it.each([
@@ -47,5 +54,21 @@ describe("printed amounts", () => {
   it("shows kobo on prices only when there is some", () => {
     expect(formatDocumentPrice(1_679_000)).toBe("16,790");
     expect(formatDocumentPrice(1_679_050)).toBe("16,790.50");
+  });
+});
+
+describe("formatMoneyInput", () => {
+  it.each([
+    ["25000", "25,000"],
+    ["1234567.5", "1,234,567.5"],
+    ["1,2345", "12,345"],
+    ["500.", "500."],
+    ["", ""],
+  ])("shows %s as %s", (typed, shown) => {
+    expect(formatMoneyInput(typed)).toBe(shown);
+  });
+
+  it("stays readable as the same amount", () => {
+    expect(parseNairaToKobo(formatMoneyInput("1234567.89"))).toBe(123_456_789);
   });
 });

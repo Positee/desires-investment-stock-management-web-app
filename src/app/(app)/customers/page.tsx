@@ -24,9 +24,13 @@ import { TextField } from "@/components/ui/text-field";
 import { CUSTOMER_TYPE_LABELS, CUSTOMER_TYPES } from "@/lib/customers";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
+import { ArchiveButton } from "../archive-button";
+import { setCustomerArchived } from "./actions";
 import { CustomerTypeBadge } from "./customer-type-badge";
 import { CUSTOMERS_PAGE_SIZE, getCustomersPage } from "./queries";
+import { WriteOffBalanceButton } from "./write-off-balance-button";
 
 export const metadata: Metadata = { title: "Customers" };
 
@@ -37,20 +41,22 @@ function readParam(value: string | string[] | undefined) {
 }
 
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
-  await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const params = await searchParams;
 
   const search = readParam(params.q);
   const typeParam = readParam(params.type);
   const customerType = CUSTOMER_TYPES.find((type) => type === typeParam) ?? null;
+  const isArchived = readParam(params.status) === "archived";
   const page = parsePageParam(params.page);
-  const isFiltered = Boolean(search || customerType);
+  const isFiltered = Boolean(search || customerType || isArchived);
 
-  const { rows, totalCustomers } = await getCustomersPage({ search, customerType, page });
+  const { rows, totalCustomers } = await getCustomersPage({ search, customerType, isArchived, page });
 
   const filterQuery = {
     ...(search && { q: search }),
     ...(customerType && { type: customerType }),
+    ...(isArchived && { status: "archived" }),
   };
 
   return (
@@ -66,7 +72,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         }
       />
 
-      <AutoSubmitForm action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem] sm:items-start">
+      <AutoSubmitForm action="/customers" className="grid gap-4 sm:grid-cols-[1fr_12rem_12rem] sm:items-start">
         <TextField
           id="customers-search"
           name="q"
@@ -83,6 +89,10 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
               {CUSTOMER_TYPE_LABELS[type]}
             </option>
           ))}
+        </SelectField>
+        <SelectField id="customers-status" name="status" label="Show" defaultValue={isArchived ? "archived" : ""}>
+          <option value="">Active</option>
+          <option value="archived">Archived</option>
         </SelectField>
       </AutoSubmitForm>
 
@@ -119,6 +129,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total bought</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Owes</th>
                 <th scope="col" className={headerCellClasses}>Last sale</th>
+                {isSuperAdmin && <th scope="col" className={headerCellClasses}>Actions</th>}
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
@@ -136,18 +147,44 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                     <td data-label="Type" className={cellClasses}>
                       <CustomerTypeBadge customerType={customer.customerType} />
                     </td>
-                    <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>{customer.phone ?? "—"}</td>
+                    <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>
+                      <span>
+                        {customer.phone ?? "—"}
+                        {customer.additionalPhones.map((phone) => (
+                          <span key={phone} className="block">{phone}</span>
+                        ))}
+                      </span>
+                    </td>
                     <td data-label="Sales" className={numberCellClasses}>{customer.saleCount}</td>
                     <td data-label="Total bought" className={numberCellClasses}>{formatKobo(customer.totalBoughtKobo)}</td>
                     <td data-label="Owes" className={amountDueCellClasses(customer.outstandingKobo)}>
                       <span>
                         {customer.outstandingKobo > 0 ? formatKobo(customer.outstandingKobo) : "—"}
+                        {customer.creditKobo > 0 && (
+                          <span className="block text-xs font-medium text-status-warning">
+                            {formatKobo(customer.creditKobo)} credit
+                          </span>
+                        )}
                         {isOverLimit && <span className="block text-xs text-status-warning">Over credit limit</span>}
                       </span>
                     </td>
                     <td data-label="Last sale" className={`${cellClasses} whitespace-nowrap`}>
                       {customer.lastSaleDate ? formatIsoDate(customer.lastSaleDate) : "Never"}
                     </td>
+                    {isSuperAdmin && (
+                      <td data-row-actions className="px-4 py-3 max-md:p-0 max-md:pt-1">
+                        <div className="flex flex-col items-start gap-2 max-md:flex-row max-md:flex-wrap">
+                          {customer.outstandingKobo > 0 && <WriteOffBalanceButton customer={customer} isCompact />}
+                          <ArchiveButton
+                            name={customer.name}
+                            isArchived={isArchived}
+                            usedIn="sales"
+                            isCompact
+                            setArchived={setCustomerArchived.bind(null, customer.id)}
+                          />
+                        </div>
+                      </td>
+                    )}
                   </LinkedRow>
                 );
               })}

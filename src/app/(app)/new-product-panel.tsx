@@ -3,6 +3,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { formatPackageType, PACKAGE_TYPES, type PackageType } from "@/lib/products";
@@ -87,24 +88,18 @@ export function NewProductPanel({ idPrefix, note, onCreated, onCancel }: NewProd
             </option>
           ))}
         </SelectField>
-        <TextField
+        <MoneyField
           id={`${idPrefix}-purchase-price`}
           label="Purchase price"
-          inputMode="decimal"
-          startAdornment="₦"
-          placeholder="0.00"
           value={purchasePrice}
-          onChange={(event) => setPurchasePrice(event.target.value)}
+          onValueChange={setPurchasePrice}
           error={fieldErrors.purchasePrice}
         />
-        <TextField
+        <MoneyField
           id={`${idPrefix}-sales-price`}
           label="Selling price"
-          inputMode="decimal"
-          startAdornment="₦"
-          placeholder="0.00"
           value={salesPrice}
-          onChange={(event) => setSalesPrice(event.target.value)}
+          onValueChange={setSalesPrice}
           error={fieldErrors.salesPrice}
         />
       </div>

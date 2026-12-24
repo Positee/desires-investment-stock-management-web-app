@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { getCurrentUser } from "@/lib/session";
+import { supplierLogoUrl } from "@/lib/suppliers";
 import { getActiveProductNames } from "../../../products/queries";
 import { getSupplier, getSupplierContacts, getSupplierOfferedProducts } from "../../queries";
 import { SupplierForm } from "../../supplier-form";
@@ -36,6 +37,7 @@ export default async function EditSupplierPage({ params }: PageProps<"/suppliers
         supplierId={supplierId}
         cancelHref={`/suppliers/${supplierId}`}
         products={products}
+        currentLogoUrl={supplier.logoUpdatedAt && supplierLogoUrl(supplierId, supplier.logoUpdatedAt)}
         initialValues={{
           name: supplier.name,
           description: supplier.description ?? "",

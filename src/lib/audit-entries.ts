@@ -13,17 +13,26 @@ export const AUDIT_ACTIONS = {
   accountEnabled: "account.enabled",
   categoryCreated: "category.created",
   companyUpdated: "company.updated",
+  customerArchived: "customer.archived",
+  customerBalanceWrittenOff: "customer.balance_written_off",
   customerCreated: "customer.created",
+  customerRestored: "customer.restored",
   customerUpdated: "customer.updated",
   productArchived: "product.archived",
   productCreated: "product.created",
   productRestored: "product.restored",
   productUpdated: "product.updated",
   purchaseCreated: "purchase.created",
+  purchaseCreditCleared: "purchase.credit_cleared",
+  purchasePaymentRecorded: "purchase.payment_recorded",
   saleCreated: "sale.created",
+  saleCreditCleared: "sale.credit_cleared",
+  salePaymentRecorded: "sale.payment_recorded",
   staffCreated: "staff.created",
   staffUpdated: "staff.updated",
+  supplierArchived: "supplier.archived",
   supplierCreated: "supplier.created",
+  supplierRestored: "supplier.restored",
   supplierUpdated: "supplier.updated",
 } as const;
 
@@ -52,7 +61,7 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
   category: "Categories",
   staff: "Staff records",
   account: "User accounts",
-  company: "Company settings",
+  company: "Settings",
 };
 
 export type AuditNames = {
@@ -100,19 +109,40 @@ const saleChanges = z.object({
   subtotalKobo: kobo,
   discountBasisPoints: z.number().int(),
   discountKobo: kobo,
+  transportRateKobo: kobo.optional(),
+  transportKobo: kobo.optional(),
   totalKobo: kobo,
   amountPaidKobo: kobo,
   amountDueKobo: kobo,
+  creditKobo: kobo.optional(),
   items: z.array(stockLine.extend({ unitPriceKobo: kobo })),
 });
 
 const purchaseChanges = z.object({
   supplierId: id,
   purchaseDate: z.string(),
+  transportRateKobo: kobo.optional(),
+  transportKobo: kobo.optional(),
   totalKobo: kobo,
   amountPaidKobo: kobo,
   amountDueKobo: kobo,
-  items: z.array(stockLine),
+  creditKobo: kobo.optional(),
+  items: z.array(stockLine.extend({ unitPriceKobo: kobo.optional() })),
+});
+
+const paymentChanges = z.object({
+  amountKobo: kobo,
+  amountPaidKobo: changeOf(kobo),
+  amountDueKobo: changeOf(kobo),
+  creditKobo: changeOf(kobo),
+});
+
+const creditClearedChanges = z.object({ amountKobo: kobo, reason: z.string() });
+
+const balanceWrittenOffChanges = z.object({
+  amountKobo: kobo,
+  reason: z.string(),
+  sales: z.array(z.object({ saleId: id, amountKobo: kobo })),
 });
 
 const productCreatedChanges = z.object({
@@ -146,6 +176,7 @@ const contactChanges = z.object({
 });
 
 const customerCreatedChanges = contactChanges.extend({
+  additionalPhones: z.array(z.string()).optional(),
   email: z.string().nullish(),
   customerType: z.enum(CUSTOMER_TYPES).optional(),
   creditLimitKobo: kobo.nullish(),
@@ -156,6 +187,7 @@ const customerUpdatedChanges = z
   .object({
     name: changeOf(z.string()),
     phone: changeOf(z.string().nullable()),
+    additionalPhones: changeOf(z.array(z.string())),
     email: changeOf(z.string().nullable()),
     customerType: changeOf(z.enum(CUSTOMER_TYPES)),
     address: changeOf(z.string().nullable()),
@@ -176,6 +208,7 @@ const supplierCreatedChanges = contactChanges.extend({
   notes: z.string().nullish(),
   contacts: z.array(supplierContact).optional(),
   productIds: z.array(id).optional(),
+  hasLogo: z.boolean().optional(),
 });
 
 const supplierUpdatedChanges = z
@@ -188,6 +221,7 @@ const supplierUpdatedChanges = z
     notes: changeOf(z.string().nullable()),
     contacts: changeOf(z.array(supplierContact)),
     productIds: changeOf(z.array(id)),
+    logo: z.enum(["replaced", "removed"]),
   })
   .partial();
 
@@ -235,6 +269,7 @@ const companyUpdatedChanges = z
     website: changeOf(z.string().nullable()),
     registrationNumber: changeOf(z.string().nullable()),
     vatNumber: changeOf(z.string().nullable()),
+    defaultSupplierId: changeOf(id.nullable()),
   })
   .partial();
 
@@ -243,12 +278,29 @@ type AccountAction =
   | typeof AUDIT_ACTIONS.accountDisabled
   | typeof AUDIT_ACTIONS.accountEnabled;
 
+type PaymentAction = typeof AUDIT_ACTIONS.salePaymentRecorded | typeof AUDIT_ACTIONS.purchasePaymentRecorded;
+type CreditClearedAction = typeof AUDIT_ACTIONS.saleCreditCleared | typeof AUDIT_ACTIONS.purchaseCreditCleared;
+type ArchiveAction =
+  | typeof AUDIT_ACTIONS.productArchived
+  | typeof AUDIT_ACTIONS.productRestored
+  | typeof AUDIT_ACTIONS.customerArchived
+  | typeof AUDIT_ACTIONS.customerRestored
+  | typeof AUDIT_ACTIONS.supplierArchived
+  | typeof AUDIT_ACTIONS.supplierRestored;
+
 type ParsedAuditEntry =
   | { action: typeof AUDIT_ACTIONS.saleCreated; entityId: number; changes: z.infer<typeof saleChanges> }
   | { action: typeof AUDIT_ACTIONS.purchaseCreated; entityId: number; changes: z.infer<typeof purchaseChanges> }
   | { action: typeof AUDIT_ACTIONS.productCreated; entityId: number; changes: z.infer<typeof productCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.productUpdated; entityId: number; changes: z.infer<typeof productUpdatedChanges> }
-  | { action: typeof AUDIT_ACTIONS.productArchived | typeof AUDIT_ACTIONS.productRestored; entityId: number }
+  | { action: ArchiveAction; entityId: number }
+  | { action: PaymentAction; entityId: number; changes: z.infer<typeof paymentChanges> }
+  | { action: CreditClearedAction; entityId: number; changes: z.infer<typeof creditClearedChanges> }
+  | {
+      action: typeof AUDIT_ACTIONS.customerBalanceWrittenOff;
+      entityId: number;
+      changes: z.infer<typeof balanceWrittenOffChanges>;
+    }
   | { action: typeof AUDIT_ACTIONS.customerCreated; entityId: number; changes: z.infer<typeof customerCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.customerUpdated; entityId: number; changes: z.infer<typeof customerUpdatedChanges> }
   | { action: typeof AUDIT_ACTIONS.supplierCreated; entityId: number; changes: z.infer<typeof supplierCreatedChanges> }
@@ -263,6 +315,15 @@ type ParsedAuditEntry =
 const CHANGE_SCHEMAS = {
   [AUDIT_ACTIONS.saleCreated]: saleChanges,
   [AUDIT_ACTIONS.purchaseCreated]: purchaseChanges,
+  [AUDIT_ACTIONS.salePaymentRecorded]: paymentChanges,
+  [AUDIT_ACTIONS.purchasePaymentRecorded]: paymentChanges,
+  [AUDIT_ACTIONS.saleCreditCleared]: creditClearedChanges,
+  [AUDIT_ACTIONS.purchaseCreditCleared]: creditClearedChanges,
+  [AUDIT_ACTIONS.customerBalanceWrittenOff]: balanceWrittenOffChanges,
+  [AUDIT_ACTIONS.customerArchived]: z.unknown(),
+  [AUDIT_ACTIONS.customerRestored]: z.unknown(),
+  [AUDIT_ACTIONS.supplierArchived]: z.unknown(),
+  [AUDIT_ACTIONS.supplierRestored]: z.unknown(),
   [AUDIT_ACTIONS.productCreated]: productCreatedChanges,
   [AUDIT_ACTIONS.productUpdated]: productUpdatedChanges,
   [AUDIT_ACTIONS.productArchived]: z.unknown(),
@@ -392,7 +453,18 @@ export function collectAuditReferences(entries: ParsedAuditEntry[]): AuditRefere
         references.productIds.add(entry.entityId);
         break;
       case AUDIT_ACTIONS.customerUpdated:
+      case AUDIT_ACTIONS.customerArchived:
+      case AUDIT_ACTIONS.customerRestored:
+      case AUDIT_ACTIONS.customerBalanceWrittenOff:
         references.customerIds.add(entry.entityId);
+        break;
+      case AUDIT_ACTIONS.supplierArchived:
+      case AUDIT_ACTIONS.supplierRestored:
+        references.supplierIds.add(entry.entityId);
+        break;
+      case AUDIT_ACTIONS.companyUpdated:
+        if (entry.changes.defaultSupplierId?.from) references.supplierIds.add(entry.changes.defaultSupplierId.from);
+        if (entry.changes.defaultSupplierId?.to) references.supplierIds.add(entry.changes.defaultSupplierId.to);
         break;
       case AUDIT_ACTIONS.supplierCreated:
         references.supplierIds.add(entry.entityId);
@@ -417,8 +489,27 @@ function listInSentence(items: string[]) {
   return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-function onCredit(amountDueKobo: number) {
+function describeBalance({ amountDueKobo, creditKobo = 0 }: { amountDueKobo: number; creditKobo?: number }) {
+  if (creditKobo > 0) return `Overpaid by ${formatKobo(creditKobo)}`;
   return amountDueKobo > 0 ? `${formatKobo(amountDueKobo)} on credit` : "Paid in full";
+}
+
+function creditDetails(creditKobo = 0) {
+  return creditKobo > 0 ? [{ label: "Overpaid", value: formatKobo(creditKobo) }] : [];
+}
+
+function describeKoboChange({ from, to }: { from: number; to: number }) {
+  return `${formatKobo(from)} → ${formatKobo(to)}`;
+}
+
+function archiveView(record: AuditEntryView["record"], noun: string, isArchived: boolean, usedIn: string) {
+  return {
+    activity: `${noun} ${isArchived ? "archived" : "restored"}`,
+    record,
+    summary: isArchived ? `Hidden from new ${usedIn}` : `Back in new ${usedIn}`,
+    details: [],
+    lines: [],
+  };
 }
 
 function productLink(productId: number, names: AuditNames) {
@@ -431,11 +522,12 @@ function productLink(productId: number, names: AuditNames) {
 function stockLines(
   items: z.infer<typeof stockLine>[],
   names: AuditNames,
-  unitPrice?: (index: number) => number,
+  unitPrice?: (index: number) => number | undefined,
 ) {
   return items.map((item, index) => {
     const product = productLink(item.productId, names).label;
-    const price = unitPrice ? ` at ${formatKobo(unitPrice(index))}` : "";
+    const priceKobo = unitPrice?.(index);
+    const price = priceKobo === undefined ? "" : ` at ${formatKobo(priceKobo)}`;
     return `${product} × ${item.quantity.toLocaleString("en-NG")}${price}. Stock ${item.stockBefore.toLocaleString("en-NG")} → ${item.stockAfter.toLocaleString("en-NG")}`;
   });
 }
@@ -499,6 +591,10 @@ function formatContact(contact: z.infer<typeof supplierContact>) {
   return [contact.name, contact.phone, contact.email].filter(Boolean).join(" · ");
 }
 
+function formatList(items: string[] = []) {
+  return items.length === 0 ? NONE : items.join(", ");
+}
+
 function formatContactList(contacts: z.infer<typeof supplierContact>[]) {
   return contacts.length === 0 ? NONE : contacts.map(formatContact).join("; ");
 }
@@ -542,6 +638,12 @@ function formatProductField(
   return String(value);
 }
 
+function transportDetails({ transportKobo, transportRateKobo }: { transportKobo?: number; transportRateKobo?: number }) {
+  return transportKobo && transportRateKobo
+    ? [{ label: "Transport", value: `${formatKobo(transportKobo)} (${formatKobo(transportRateKobo)} per item)` }]
+    : [];
+}
+
 export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): AuditEntryView {
   switch (entry.action) {
     case AUDIT_ACTIONS.saleCreated: {
@@ -550,7 +652,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
       return {
         activity: "Sale recorded",
         record: { label: formatSaleNumber(entry.entityId) },
-        summary: `${customer} · ${plural(changes.items.length, "product")} · ${formatKobo(changes.totalKobo)} · ${onCredit(changes.amountDueKobo)}`,
+        summary: `${customer} · ${plural(changes.items.length, "product")} · ${formatKobo(changes.totalKobo)} · ${describeBalance(changes)}`,
         details: [
           { label: "Sale date", value: formatIsoDate(changes.saleDate) },
           { label: "Customer", value: customer },
@@ -561,9 +663,11 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
               ? `${formatBasisPoints(changes.discountBasisPoints)} (${formatKobo(changes.discountKobo)})`
               : NONE,
           },
+          ...transportDetails(changes),
           { label: "Total", value: formatKobo(changes.totalKobo) },
           { label: "Amount paid", value: formatKobo(changes.amountPaidKobo) },
           { label: "Amount due", value: formatKobo(changes.amountDueKobo) },
+          ...creditDetails(changes.creditKobo),
         ],
         lines: stockLines(changes.items, names, (index) => changes.items[index].unitPriceKobo),
       };
@@ -575,17 +679,79 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
       return {
         activity: "Purchase recorded",
         record: { label: formatPurchaseReference(entry.entityId) },
-        summary: `${supplier} · ${plural(changes.items.length, "product")} · ${formatKobo(changes.totalKobo)} · ${onCredit(changes.amountDueKobo)}`,
+        summary: `${supplier} · ${plural(changes.items.length, "product")} · ${formatKobo(changes.totalKobo)} · ${describeBalance(changes)}`,
         details: [
           { label: "Date received", value: formatIsoDate(changes.purchaseDate) },
           { label: "Supplier", value: supplier },
+          ...transportDetails(changes),
           { label: "Total", value: formatKobo(changes.totalKobo) },
           { label: "Amount paid", value: formatKobo(changes.amountPaidKobo) },
           { label: "Amount due", value: formatKobo(changes.amountDueKobo) },
+          ...creditDetails(changes.creditKobo),
         ],
-        lines: stockLines(changes.items, names),
+        lines: stockLines(changes.items, names, (index) => changes.items[index].unitPriceKobo),
       };
     }
+
+    case AUDIT_ACTIONS.salePaymentRecorded:
+    case AUDIT_ACTIONS.purchasePaymentRecorded: {
+      const { changes } = entry;
+      const isSale = entry.action === AUDIT_ACTIONS.salePaymentRecorded;
+      return {
+        activity: isSale ? "Customer payment recorded" : "Supplier payment recorded",
+        record: { label: isSale ? formatSaleNumber(entry.entityId) : formatPurchaseReference(entry.entityId) },
+        summary: `${formatKobo(changes.amountKobo)} ${isSale ? "received" : "paid"} · ${describeBalance({ amountDueKobo: changes.amountDueKobo.to, creditKobo: changes.creditKobo.to })}`,
+        details: [
+          { label: "Payment", value: formatKobo(changes.amountKobo) },
+          { label: "Total paid", value: describeKoboChange(changes.amountPaidKobo) },
+          { label: "Amount due", value: describeKoboChange(changes.amountDueKobo) },
+          ...creditDetails(changes.creditKobo.to),
+        ],
+        lines: [],
+      };
+    }
+
+    case AUDIT_ACTIONS.saleCreditCleared:
+    case AUDIT_ACTIONS.purchaseCreditCleared: {
+      const { changes } = entry;
+      const isSale = entry.action === AUDIT_ACTIONS.saleCreditCleared;
+      return {
+        activity: isSale ? "Customer credit cleared" : "Supplier credit cleared",
+        record: { label: isSale ? formatSaleNumber(entry.entityId) : formatPurchaseReference(entry.entityId) },
+        summary: `${formatKobo(changes.amountKobo)} · ${changes.reason}`,
+        details: [],
+        lines: [],
+      };
+    }
+
+    case AUDIT_ACTIONS.customerBalanceWrittenOff: {
+      const { changes } = entry;
+      return {
+        activity: "Customer balance written off",
+        record: customerLink(entry.entityId, names),
+        summary: `${formatKobo(changes.amountKobo)} · ${changes.reason}`,
+        details: [],
+        lines: changes.sales.map((sale) => `${formatSaleNumber(sale.saleId)}: ${formatKobo(sale.amountKobo)}`),
+      };
+    }
+
+    case AUDIT_ACTIONS.customerArchived:
+    case AUDIT_ACTIONS.customerRestored:
+      return archiveView(
+        customerLink(entry.entityId, names),
+        "Customer",
+        entry.action === AUDIT_ACTIONS.customerArchived,
+        "sales",
+      );
+
+    case AUDIT_ACTIONS.supplierArchived:
+    case AUDIT_ACTIONS.supplierRestored:
+      return archiveView(
+        supplierLink(entry.entityId, names),
+        "Supplier",
+        entry.action === AUDIT_ACTIONS.supplierArchived,
+        "purchases",
+      );
 
     case AUDIT_ACTIONS.productCreated: {
       const { changes } = entry;
@@ -616,24 +782,26 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
       return editView("Product edited", productLink(entry.entityId, names), details);
     }
 
-    case AUDIT_ACTIONS.customerUpdated:
-      return editView(
-        "Customer edited",
-        customerLink(entry.entityId, names),
-        describeFieldChanges(entry.changes, CUSTOMER_FIELD_LABELS, formatCustomerField),
-      );
+    case AUDIT_ACTIONS.customerUpdated: {
+      const { additionalPhones, ...fieldChanges } = entry.changes;
+      const details = describeFieldChanges(fieldChanges, CUSTOMER_FIELD_LABELS, formatCustomerField);
+      if (additionalPhones) {
+        details.push({
+          label: "Other phone numbers",
+          value: `${formatList(additionalPhones.from)} → ${formatList(additionalPhones.to)}`,
+        });
+      }
+      return editView("Customer edited", customerLink(entry.entityId, names), details);
+    }
 
     case AUDIT_ACTIONS.productArchived:
-    case AUDIT_ACTIONS.productRestored: {
-      const isArchived = entry.action === AUDIT_ACTIONS.productArchived;
-      return {
-        activity: isArchived ? "Product archived" : "Product restored",
-        record: productLink(entry.entityId, names),
-        summary: isArchived ? "Hidden from new sales and purchases" : "Back in new sales and purchases",
-        details: [],
-        lines: [],
-      };
-    }
+    case AUDIT_ACTIONS.productRestored:
+      return archiveView(
+        productLink(entry.entityId, names),
+        "Product",
+        entry.action === AUDIT_ACTIONS.productArchived,
+        "sales and purchases",
+      );
 
     case AUDIT_ACTIONS.customerCreated: {
       const { changes } = entry;
@@ -645,6 +813,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         details: [
           { label: "Name", value: changes.name },
           { label: "Phone", value: changes.phone ?? NONE },
+          { label: "Other phone numbers", value: formatList(changes.additionalPhones) },
           { label: "Email", value: changes.email ?? NONE },
           { label: "Type", value: customerType ?? NONE },
           { label: "Address", value: changes.address ?? NONE },
@@ -673,6 +842,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
           { label: "Email", value: changes.email ?? NONE },
           { label: "Address", value: changes.address ?? NONE },
           { label: "Notes", value: changes.notes ?? NONE },
+          { label: "Logo", value: changes.hasLogo ? "Added" : NONE },
         ],
         lines: [
           ...contacts.map((contact) => `Contact: ${formatContact(contact)}`),
@@ -682,7 +852,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
     }
 
     case AUDIT_ACTIONS.supplierUpdated: {
-      const { contacts, productIds, ...fieldChanges } = entry.changes;
+      const { contacts, productIds, logo, ...fieldChanges } = entry.changes;
       const details = describeFieldChanges(fieldChanges, SUPPLIER_FIELD_LABELS, formatSupplierField);
       if (contacts) {
         details.push({
@@ -693,6 +863,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
       if (productIds) {
         details.push({ label: "Products offered", value: describeProductListChange(productIds, names) });
       }
+      if (logo) details.push({ label: "Logo", value: logo === "replaced" ? "Replaced" : "Removed" });
       return editView("Supplier edited", supplierLink(entry.entityId, names), details);
     }
 
@@ -726,12 +897,19 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         describeFieldChanges(entry.changes, STAFF_FIELD_LABELS, formatStaffField),
       );
 
-    case AUDIT_ACTIONS.companyUpdated:
-      return editView(
-        "Company settings edited",
-        { label: "Company settings", href: "/settings/company" },
-        describeFieldChanges(entry.changes, COMPANY_FIELD_LABELS, formatCompanyField),
-      );
+    case AUDIT_ACTIONS.companyUpdated: {
+      const { defaultSupplierId, ...fieldChanges } = entry.changes;
+      const details = describeFieldChanges(fieldChanges, COMPANY_FIELD_LABELS, formatCompanyField);
+      if (defaultSupplierId) {
+        const supplierName = (supplierId: number | null) =>
+          supplierId === null ? NONE : supplierLink(supplierId, names).label;
+        details.push({
+          label: "Default supplier",
+          value: `${supplierName(defaultSupplierId.from)} → ${supplierName(defaultSupplierId.to)}`,
+        });
+      }
+      return editView("Settings edited", { label: "Settings", href: "/settings/company" }, details);
+    }
 
     case AUDIT_ACTIONS.accountCreated:
     case AUDIT_ACTIONS.accountDisabled:

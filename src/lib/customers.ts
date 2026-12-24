@@ -10,6 +10,7 @@ export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
 
 export const DEFAULT_CUSTOMER_TYPE: CustomerType = "regular";
 
+export const CUSTOMER_MAX_ADDITIONAL_PHONES = 9;
 export const CUSTOMER_NAME_MAX_LENGTH = 120;
 export const CUSTOMER_ADDRESS_MAX_LENGTH = 200;
 export const CUSTOMER_NOTES_MAX_LENGTH = 1000;

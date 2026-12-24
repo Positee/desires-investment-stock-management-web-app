@@ -34,6 +34,13 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-NG", {
   hour12: true,
 });
 
+const timeFormatter = new Intl.DateTimeFormat("en-NG", {
+  timeZone: BUSINESS_TIME_ZONE,
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
 export function toBusinessDate(moment: Date) {
   return isoDateFormatter.format(moment);
 }
@@ -58,10 +65,20 @@ export function formatBusinessDateTime(moment: Date) {
   return dateTimeFormatter.format(moment);
 }
 
+export function formatBusinessTime(moment: Date) {
+  return timeFormatter.format(moment);
+}
+
 export function parseIsoDate(text: string) {
   if (!ISO_DATE_PATTERN.test(text)) return null;
   const start = businessDayStart(text);
   return Number.isNaN(start.getTime()) || toBusinessDate(start) !== text ? null : text;
+}
+
+export function startOfWeek(isoDate: string) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  return new Date(date.getTime() - daysSinceMonday * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
 }
 
 export function businessDayStart(isoDate: string) {

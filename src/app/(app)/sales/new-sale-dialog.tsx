@@ -1,5 +1,6 @@
 "use client";
 
+import { receiptUrl } from "@/lib/receipts";
 import type { CustomerOption } from "../customers/actions";
 import type { ProductOption } from "../products/actions";
 import { RecordDialog } from "../record-dialog";
@@ -29,6 +30,11 @@ export function NewSaleDialog({ customers, products }: NewSaleDialogProps) {
               reference: sale.saleNumber,
               totalKobo: sale.totalKobo,
               amountDueKobo: sale.amountDueKobo,
+              creditKobo: sale.creditKobo,
+              printLinks: [
+                { label: "Print A4 receipt", href: receiptUrl(sale.saleId, "a4", true) },
+                { label: "Print 80 mm receipt", href: receiptUrl(sale.saleId, "80mm", true) },
+              ],
             })
           }
         />
