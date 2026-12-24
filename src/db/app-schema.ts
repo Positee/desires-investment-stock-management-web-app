@@ -381,11 +381,13 @@ export const purchaseItems = pgTable(
       .notNull()
       .references(() => products.id),
     quantity: integer("quantity").notNull(),
+    unitPriceKobo: bigint("unit_price_kobo", { mode: "number" }),
   },
   (table) => [
     unique("purchase_items_purchase_id_product_id_unique").on(table.purchaseId, table.productId),
     index("purchase_items_product_id_idx").on(table.productId),
     check("purchase_items_quantity_positive", sql`${table.quantity} > 0`),
+    check("purchase_items_unit_price_non_negative", sql`${table.unitPriceKobo} >= 0`),
   ],
 );
 

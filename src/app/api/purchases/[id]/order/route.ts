@@ -2,13 +2,16 @@ import type { NextRequest } from "next/server";
 import { getPurchase } from "@/app/(app)/purchases/queries";
 import { exportResponse } from "@/lib/export-response";
 import { moneyColumn, readExportFormat, textColumn } from "@/lib/exports";
+import { ROLES } from "@/lib/permissions";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
 
 export async function GET(request: NextRequest, context: RouteContext<"/api/purchases/[id]/order">) {
-  await getCurrentUser();
+  const { role } = await getCurrentUser();
   const purchaseId = Number((await context.params).id);
-  const purchase = Number.isSafeInteger(purchaseId) && purchaseId > 0 ? await getPurchase(purchaseId) : undefined;
+  const purchase = Number.isSafeInteger(purchaseId) && purchaseId > 0 
+    ? await getPurchase(purchaseId, { includeUnitPrices: role === ROLES.superAdmin })
+    : null;
   if (!purchase) return new Response(null, { status: 404 });
 
   const orderNumber = formatPurchaseReference(purchase.id);
@@ -35,13 +38,28 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/purc
       textColumn("Supplier", 32),
       textColumn("Status"),
       textColumn("Product", 32),
+      ...(purchase.pricedItems ? [moneyColumn("Unit price")] : []),
       textColumn("Quantity"),
       textColumn("Sold per"),
       moneyColumn("Amount"),
     ],
     rows: [
-      ...purchase.items.map((item) => [...reference, item.productName, item.quantity, item.packageType, null]),
-      ...totals.map(({ label, amountKobo }) => [...reference, label, null, "", amountKobo]),
+      ...(purchase.pricedItems?.map((item) => [
+        ...reference,
+        item.productName,
+        item.unitPriceKobo,
+        item.quantity,
+        item.packageType,
+        item.lineTotalKobo,
+      ]) ?? purchase.items.map((item) => [...reference, item.productName, item.quantity, item.packageType, null])),
+      ...totals.map(({ label, amountKobo }) => [
+        ...reference,
+        label,
+        ...(purchase.pricedItems ? [null] : []),
+        null,
+        "",
+        amountKobo,
+      ]),
     ],
   });
 }

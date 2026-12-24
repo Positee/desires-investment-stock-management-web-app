@@ -1,25 +1,14 @@
 import { calculateTransport } from "./transport";
 
 type PurchaseTotalsInput = {
-  productsTotalKobo: number;
   transportRateKobo: number;
-  lines: { quantity: number }[];
+  lines: { quantity: number; unitPriceKobo: number }[];
 };
 
-export function calculatePurchaseTotals({ productsTotalKobo, transportRateKobo, lines }: PurchaseTotalsInput) {
+export function calculatePurchaseTotals({ transportRateKobo, lines }: PurchaseTotalsInput) {
+  const productsKobo = lines.reduce((total, line) => total + line.quantity * line.unitPriceKobo, 0);
   const transportKobo = calculateTransport(transportRateKobo, lines);
-  return { transportKobo, totalKobo: productsTotalKobo + transportKobo };
-}
-
-type CostLine = { quantity: number; purchasePriceKobo: number | undefined };
-
-export function sumCostPrices(lines: CostLine[]) {
-  let totalKobo = 0;
-  for (const { quantity, purchasePriceKobo } of lines) {
-    if (purchasePriceKobo === undefined || !Number.isSafeInteger(quantity) || quantity <= 0) return null;
-    totalKobo += quantity * purchasePriceKobo;
-  }
-  return totalKobo > 0 ? totalKobo : null;
+  return { productsKobo, transportKobo, totalKobo: productsKobo + transportKobo };
 }
 
 export function formatPurchaseReference(purchaseId: number) {

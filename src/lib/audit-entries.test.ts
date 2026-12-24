@@ -80,6 +80,26 @@ describe("describeAuditEntry", () => {
     expect(view.lines).toEqual(["Layer Feed × 20. Stock 0 → 20"]);
   });
 
+  it("shows the unit price on purchases that have one", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "purchase.created",
+        entityId: "5",
+        changes: {
+          items: [{ quantity: 20, productId: 1, unitPriceKobo: 1000000, stockAfter: 40, stockBefore: 20 }],
+          totalKobo: 20000000,
+          supplierId: 1,
+          purchaseDate: "2026-12-24",
+          amountDueKobo: 0,
+          amountPaidKobo: 20000000,
+        },
+      }),
+      names,
+    );
+
+    expect(view.lines).toEqual(["Layer Feed × 20 at ₦10,000.00. Stock 20 → 40"]);
+  });
+
   it("shows each edited product field as before and after", () => {
     const view = describeAuditEntry(
       parseAuditEntry({

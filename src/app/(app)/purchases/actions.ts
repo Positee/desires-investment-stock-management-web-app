@@ -17,7 +17,7 @@ import {
   nairaAmount,
   pastOrTodayDate,
   paymentInput,
-  productLines,
+  purchaseLines,
   transportRate,
   type PaymentInput,
 } from "@/lib/validation";
@@ -26,11 +26,7 @@ const purchaseInput = z.object({
   idempotencyKey: z.uuid(),
   supplierId: z.number("Choose a supplier.").int().positive("Choose a supplier."),
   purchaseDate: pastOrTodayDate("purchase date"),
-  items: productLines,
-  productsTotal: nairaAmount("Enter the products total, like 250,000.00.").refine(
-    (kobo) => kobo > 0,
-    "The products total must be more than ₦0.",
-  ),
+  items: purchaseLines,
   transportRate,
   amountPaid: nairaAmount("Enter the amount paid, like 100,000.00. Use 0 if nothing was paid."),
 });
@@ -82,16 +78,20 @@ export async function createPurchase(
     idempotencyKey,
     supplierId,
     purchaseDate,
-    items,
-    productsTotal,
+    items: pricedItems,
     transportRate: transportRateKobo,
     amountPaid,
   } = parsed.data;
-  const { transportKobo, totalKobo: total } = calculatePurchaseTotals({
-    productsTotalKobo: productsTotal,
-    transportRateKobo,
-    lines: items,
-  });
+  const items = pricedItems.map(({ unitPrice, ...item }) => ({ ...item, unitPriceKobo: unitPrice }));
+  const { productsKobo, transportKobo, totalKobo: total } = calculatePurchaseTotals({ transportRateKobo, lines: items });
+
+  if (productsKobo === 0) {
+    return {
+      ok: false,
+      error: "Check the highlighted fields.",
+      fieldErrors: { items: "At least one product must have a price above ₦0." },
+    };
+  }
 
   if (!Number.isSafeInteger(total)) {
     return { ok: false, error: "This purchase is too large to record in one go. Split it into smaller purchases." };

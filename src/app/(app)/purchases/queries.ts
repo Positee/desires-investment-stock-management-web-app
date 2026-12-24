@@ -48,7 +48,7 @@ export async function getPurchasesPage(page: number) {
   };
 }
 
-export async function getPurchase(purchaseId: number) {
+export async function getPurchase(purchaseId: number, { includeUnitPrices }: { includeUnitPrices: boolean }) {
   const [[purchase], items] = await Promise.all([
     db
       .select({
@@ -80,6 +80,7 @@ export async function getPurchase(purchaseId: number) {
         productName: products.name,
         packageType: products.packageType,
         quantity: purchaseItems.quantity,
+        unitPriceKobo: purchaseItems.unitPriceKobo,
       })
       .from(purchaseItems)
       .innerJoin(products, eq(purchaseItems.productId, products.id))
@@ -87,7 +88,21 @@ export async function getPurchase(purchaseId: number) {
       .orderBy(asc(purchaseItems.id)),
   ]);
 
-  return purchase ? { ...purchase, items } : null;
+  if (!purchase) return null;
+  const pricedItems = items.flatMap(({ unitPriceKobo, ...item }) =>
+    unitPriceKobo === null ? [] : [{ ...item, unitPriceKobo, lineTotalKobo: item.quantity * unitPriceKobo }],
+  );
+  return {
+    ...purchase,
+    items: items.map(({ id, productId, productName, packageType, quantity }) => ({
+      id,
+      productId,
+      productName,
+      packageType,
+      quantity,
+    })),
+    pricedItems: includeUnitPrices && pricedItems.length === items.length ? pricedItems : null,
+  };
 }
 
 export function getPurchaseBalanceEntries(purchaseId: number) {

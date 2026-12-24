@@ -33,11 +33,14 @@ const linkClasses =
   "rounded-md text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
 
 export default async function PurchasePage({ params }: PageProps<"/purchases/[id]">) {
-  const currentUser = await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const purchaseId = Number((await params).id);
   if (!Number.isSafeInteger(purchaseId) || purchaseId < 1) notFound();
 
-  const [purchase, balanceEntries] = await Promise.all([getPurchase(purchaseId), getPurchaseBalanceEntries(purchaseId)]);
+  const [purchase, balanceEntries] = await Promise.all([
+    getPurchase(purchaseId, { includeUnitPrices: isSuperAdmin }),
+    getPurchaseBalanceEntries(purchaseId),
+  ]);
   if (!purchase) notFound();
 
   const stats = [
@@ -48,7 +51,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
       ? [{ label: "Credit with supplier", value: formatKobo(purchase.creditKobo), isOutstanding: true }]
       : []),
   ];
-  const canChangeBalance = currentUser.role === ROLES.superAdmin && purchase.status === "completed";
+  const canChangeBalance = isSuperAdmin && purchase.status === "completed";
 
   return (
     <div className="flex flex-col gap-8">
@@ -135,10 +138,16 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                 <tr>
                   <th scope="col" className={headerCellClasses}>Product</th>
                   <th scope="col" className={`${headerCellClasses} text-right`}>Quantity received</th>
+                  {purchase.pricedItems && (
+                    <>
+                      <th scope="col" className={`${headerCellClasses} text-right`}>Unit price</th>
+                      <th scope="col" className={`${headerCellClasses} text-right`}>Amount</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody className={tableBodyClasses}>
-                {purchase.items.map((item) => (
+                {purchase.items.map((item, index) => (
                   <tr key={item.id} className={tableRowClasses}>
                     <td className={primaryCellClasses}>
                       <Link href={`/products/${item.productId}`} className={`font-medium ${linkClasses}`}>
@@ -149,6 +158,16 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                     <td data-label="Quantity received" className={`${numberCellClasses} whitespace-nowrap`}>
                       {formatQuantity(item.quantity, item.packageType)}
                     </td>
+                    {purchase.pricedItems && (
+                      <>
+                        <td data-label="Unit price" className={numberCellClasses}>
+                          {formatKobo(purchase.pricedItems[index].unitPriceKobo)}
+                        </td>
+                        <td data-label="Amount" className={numberCellClasses}>
+                          {formatKobo(purchase.pricedItems[index].lineTotalKobo)}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -156,7 +175,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                 {purchase.transportKobo > 0 && (
                   <>
                     <tr className={tableFootRowClasses}>
-                      <th scope="row" className="px-4 pt-3 pb-2 text-right font-normal text-brand-brown max-md:text-left">
+                      <th scope="row" colSpan={purchase.pricedItems ? 3 : 1} className="px-4 pt-3 pb-2 text-right font-normal text-brand-brown max-md:text-left">
                         Products
                       </th>
                       <td className="px-4 pt-3 pb-2 text-right">
@@ -164,7 +183,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                       </td>
                     </tr>
                     <tr className={tableFootRowClasses}>
-                      <th scope="row" className="px-4 py-2 text-right font-normal text-brand-brown max-md:text-left">
+                      <th scope="row" colSpan={purchase.pricedItems ? 3 : 1} className="px-4 py-2 text-right font-normal text-brand-brown max-md:text-left">
                         Transport ({formatKobo(purchase.transportRateKobo)} per item)
                       </th>
                       <td className="px-4 py-2 text-right">{formatKobo(purchase.transportKobo)}</td>
@@ -172,7 +191,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                   </>
                 )}
                 <tr className={tableFootRowClasses}>
-                  <th scope="row" className="px-4 py-3 text-right font-medium text-brand-espresso max-md:text-left">
+                  <th scope="row" colSpan={purchase.pricedItems ? 3 : 1} className="px-4 py-3 text-right font-medium text-brand-espresso max-md:text-left">
                     Total cost
                   </th>
                   <td className="px-4 py-3 text-right font-heading text-base">{formatKobo(purchase.totalKobo)}</td>

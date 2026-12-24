@@ -4,11 +4,11 @@ const mocks = vi.hoisted(() => ({ transaction: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
-vi.mock("@/db", () => ({ db: { transaction: mocks.transaction } }));
+vi.mock("@/db", () => ({ db: { transaction: mocks.transaction, select: () => queryReturning([]) } }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => ({ id: "user-1", role: "super_admin" }) }));
 
 import { setCustomerArchived, writeOffCustomerBalance } from "@/app/(app)/customers/actions";
-import { recordPurchasePayment } from "@/app/(app)/purchases/actions";
+import { createPurchase, recordPurchasePayment } from "@/app/(app)/purchases/actions";
 import { recordSalePayment } from "@/app/(app)/sales/actions";
 import { setSupplierArchived } from "@/app/(app)/suppliers/actions";
 
@@ -19,7 +19,7 @@ function queryReturning(rows: unknown[]) {
     then: (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) =>
       Promise.resolve(rows).then(resolve, reject),
   };
-  for (const method of ["from", "where", "for", "orderBy", "limit"]) query[method] = () => query;
+  for (const method of ["from", "where", "for", "orderBy", "limit", "returning"]) query[method] = () => query;
   return query;
 }
 
@@ -27,7 +27,7 @@ function setUpDatabase(...results: unknown[][]) {
   const remaining = [...results];
   const recordWrite = (kind: "insert" | "update") => (values: Record<string, unknown>) => {
     writes.push({ kind, values });
-    return queryReturning([]);
+    return queryReturning([{ id: 1 }]);
   };
   const tx = {
     select: () => {
@@ -118,6 +118,56 @@ describe.each([
       error: expect.stringContaining("A different payment"),
     });
     expect(writes).toEqual([]);
+  });
+});
+
+describe("recording a purchase", () => {
+  const purchase = {
+    idempotencyKey: payment.idempotencyKey,
+    supplierId: 5,
+    purchaseDate: "2026-12-01",
+    items: [
+      { productId: 1, quantity: 10, unitPrice: "15,000.50" },
+      { productId: 2, quantity: 5, unitPrice: "0" },
+    ],
+    transportRate: "100",
+    amountPaid: "100,000",
+  };
+
+  it("keeps each unit price and works out the total from them", async () => {
+    setUpDatabase(
+      [{ name: "CF Feed", archivedAt: null }],
+      [
+        { id: 1, name: "Layer Mash", stockQuantity: 0, archivedAt: null },
+        { id: 2, name: "Grower Mash", stockQuantity: 3, archivedAt: null },
+      ],
+    );
+
+    expect(await createPurchase(purchase)).toMatchObject({ ok: true });
+    expect(writes[0].values).toMatchObject({
+      transportKobo: 150_000,
+      totalKobo: 15_150_500,
+      amountPaidKobo: 10_000_000,
+      amountDueKobo: 5_150_500,
+    });
+    expect(writes[1].values).toEqual([
+      { purchaseId: 1, productId: 1, quantity: 10, unitPriceKobo: 1_500_050 },
+      { purchaseId: 1, productId: 2, quantity: 5, unitPriceKobo: 0 },
+    ]);
+  });
+
+  it("refuses a missing price and a purchase worth nothing", async () => {
+    const [item] = purchase.items;
+
+    expect(await createPurchase({ ...purchase, items: [{ ...item, unitPrice: "" }] })).toMatchObject({
+      ok: false,
+      fieldErrors: { "items.0.unitPrice": expect.stringContaining("price for one") },
+    });
+    expect(await createPurchase({ ...purchase, items: [{ ...item, unitPrice: "0" }] })).toMatchObject({
+      ok: false,
+      fieldErrors: { items: expect.stringContaining("above ₦0") },
+    });
+    expect(mocks.transaction).not.toHaveBeenCalled();
   });
 });
 

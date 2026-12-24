@@ -92,22 +92,29 @@ export const pastOrTodayDate = (label: string) =>
 export const optionalPastDate = (label: string) =>
   z.union([z.literal("").transform(() => null), pastOrTodayDate(label)], `Choose a ${label} that isn't in the future.`);
 
-export const productLines = z
-  .array(
-    z.object({
-      productId: z.number("Choose a product.").int().positive("Choose a product."),
-      quantity: z
-        .number("Enter a quantity.")
-        .int("Quantity must be a whole number.")
-        .min(1, "Quantity must be at least 1.")
-        .max(MAX_LINE_QUANTITY),
-    }),
-  )
-  .min(1, "Add at least one product.")
-  .refine(
-    (items) => new Set(items.map((item) => item.productId)).size === items.length,
-    "Each product can only appear once. Change the quantity instead.",
-  );
+const productLine = z.object({
+  productId: z.number("Choose a product.").int().positive("Choose a product."),
+  quantity: z
+    .number("Enter a quantity.")
+    .int("Quantity must be a whole number.")
+    .min(1, "Quantity must be at least 1.")
+    .max(MAX_LINE_QUANTITY),
+});
+
+const linesOf = <Line extends typeof productLine>(line: Line) =>
+  z
+    .array(line)
+    .min(1, "Add at least one product.")
+    .refine(
+      (items) => new Set(items.map((item) => item.productId)).size === items.length,
+      "Each product can only appear once. Change the quantity instead.",
+    );
+
+export const productLines = linesOf(productLine);
+
+export const purchaseLines = linesOf(
+  productLine.extend({ unitPrice: nairaAmount("Enter the price for one, like 12,500.00.") }),
+);
 
 export const transportRate = nairaAmount(TRANSPORT_RATE_PROBLEM)
   .refine((kobo) => kobo > 0, TRANSPORT_RATE_PROBLEM)

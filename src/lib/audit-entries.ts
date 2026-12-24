@@ -127,7 +127,7 @@ const purchaseChanges = z.object({
   amountPaidKobo: kobo,
   amountDueKobo: kobo,
   creditKobo: kobo.optional(),
-  items: z.array(stockLine),
+  items: z.array(stockLine.extend({ unitPriceKobo: kobo.optional() })),
 });
 
 const paymentChanges = z.object({
@@ -522,11 +522,12 @@ function productLink(productId: number, names: AuditNames) {
 function stockLines(
   items: z.infer<typeof stockLine>[],
   names: AuditNames,
-  unitPrice?: (index: number) => number,
+  unitPrice?: (index: number) => number | undefined,
 ) {
   return items.map((item, index) => {
     const product = productLink(item.productId, names).label;
-    const price = unitPrice ? ` at ${formatKobo(unitPrice(index))}` : "";
+    const priceKobo = unitPrice?.(index);
+    const price = priceKobo === undefined ? "" : ` at ${formatKobo(priceKobo)}`;
     return `${product} × ${item.quantity.toLocaleString("en-NG")}${price}. Stock ${item.stockBefore.toLocaleString("en-NG")} → ${item.stockAfter.toLocaleString("en-NG")}`;
   });
 }
@@ -688,7 +689,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
           { label: "Amount due", value: formatKobo(changes.amountDueKobo) },
           ...creditDetails(changes.creditKobo),
         ],
-        lines: stockLines(changes.items, names),
+        lines: stockLines(changes.items, names, (index) => changes.items[index].unitPriceKobo),
       };
     }
 
