@@ -73,6 +73,22 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
                   <td className={documentNumberCellClasses}>{formatQuantity(item.quantity, item.packageType)}</td>
                 </tr>
               ))}
+              {purchase.transportKobo > 0 && (
+                <>
+                  <tr>
+                    <th scope="row" colSpan={2} className={documentNumberCellClasses}>Products total</th>
+                    <td className={documentNumberCellClasses}>
+                      {formatKobo(purchase.totalKobo - purchase.transportKobo)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" colSpan={2} className={documentNumberCellClasses}>
+                      Transport charges ({formatKobo(purchase.transportRateKobo)} per item)
+                    </th>
+                    <td className={documentNumberCellClasses}>{formatKobo(purchase.transportKobo)}</td>
+                  </tr>
+                </>
+              )}
               <tr>
                 <th scope="row" colSpan={2} className={documentNumberCellClasses}>Total cost</th>
                 <td className={`${documentNumberCellClasses} md:text-[12pt] print:text-[12pt]`}>{formatKobo(purchase.totalKobo)}</td>

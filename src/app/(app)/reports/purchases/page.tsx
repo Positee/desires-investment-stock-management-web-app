@@ -37,6 +37,7 @@ export default async function PurchasesReportPage({ searchParams }: PageProps<"/
       isEmpty={rows.length === 0}
       stats={[
         { label: "Purchases", value: rows.length.toLocaleString("en-NG") },
+        { label: "Transport", value: formatKobo(summary.transportKobo) },
         { label: "Total", value: formatKobo(summary.totalKobo) },
         { label: "Paid", value: formatKobo(summary.amountPaidKobo) },
         { label: "Due", value: formatKobo(summary.amountDueKobo) },
@@ -48,6 +49,7 @@ export default async function PurchasesReportPage({ searchParams }: PageProps<"/
           <th scope="col" className={headerCellClasses}>Date</th>
           <th scope="col" className={headerCellClasses}>Supplier</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Products</th>
+          <th scope="col" className={`${headerCellClasses} text-right`}>Transport</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
@@ -64,6 +66,7 @@ export default async function PurchasesReportPage({ searchParams }: PageProps<"/
             <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(row.purchaseDate)}</td>
             <td data-label="Supplier" className={cellClasses}>{row.supplierName}</td>
             <td data-label="Products" className={numberCellClasses}>{row.itemCount}</td>
+            <td data-label="Transport" className={numberCellClasses}>{formatKobo(row.transportKobo)}</td>
             <td data-label="Total" className={numberCellClasses}>{formatKobo(row.totalKobo)}</td>
             <td data-label="Paid" className={numberCellClasses}>{formatKobo(row.amountPaidKobo)}</td>
             <td data-label="Due" className={numberCellClasses}>{formatKobo(row.amountDueKobo)}</td>

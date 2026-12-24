@@ -163,6 +163,14 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                     {sale.discountBasisPoints > 0 ? `−${formatKobo(sale.discountKobo)}` : "—"}
                   </td>
                 </tr>
+                {sale.transportKobo > 0 && (
+                  <tr className={tableFootRowClasses}>
+                    <th scope="row" colSpan={3} className={`${totalsLabelClasses} font-normal`}>
+                      Transport ({formatKobo(sale.transportRateKobo)} per item)
+                    </th>
+                    <td className="px-4 py-2 text-right">{formatKobo(sale.transportKobo)}</td>
+                  </tr>
+                )}
                 <tr className={tableFootRowClasses}>
                   <th scope="row" colSpan={3} className={`${totalsLabelClasses} pb-3 font-medium text-brand-espresso`}>
                     Total

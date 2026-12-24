@@ -23,6 +23,7 @@ import {
 } from "../product-lines-editor";
 import type { ProductOption } from "../products/actions";
 import type { CloseGuard } from "../record-dialog";
+import { TransportChargeField } from "../transport-charge-field";
 import { createSale, type CreatedSale } from "./actions";
 
 type NewSaleFormProps = {
@@ -65,6 +66,7 @@ export function NewSaleForm({
   const [saleDate, setSaleDate] = useState(businessToday);
   const [lines, setLines] = useState<ProductLineDraft[]>(() => [createLineDraft(FIRST_LINE_KEY)]);
   const [discountPercent, setDiscountPercent] = useState("");
+  const [transportRate, setTransportRate] = useState<string | null>(null);
   const [amountPaid, setAmountPaid] = useState("");
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -76,6 +78,7 @@ export function NewSaleForm({
     isAddingCustomer ||
     lines.some((line) => line.productId !== null) ||
     discountPercent.trim() !== "" ||
+    transportRate !== null ||
     amountPaid.trim() !== "";
 
   useEffect(() => {
@@ -114,6 +117,7 @@ export function NewSaleForm({
         : [];
     }),
     discountBasisPoints: discountBasisPoints ?? 0,
+    transportRateKobo: parseNairaToKobo(transportRate ?? "") ?? 0,
     amountPaidKobo: amountPaidKobo ?? 0,
   });
 
@@ -147,6 +151,7 @@ export function NewSaleForm({
           quantity: Number(line.quantity) || 0,
         })),
         discountPercent,
+        transportRate,
         amountPaid,
         expectedTotalKobo: totals.totalKobo,
       });
@@ -237,6 +242,15 @@ export function NewSaleForm({
           >
             Payment
           </h3>
+          <TransportChargeField
+            id="sale-transport"
+            rate={transportRate}
+            onChange={(rate) => {
+              setTransportRate(rate);
+              clearErrors("transportRate", "amountPaid");
+            }}
+            serverError={serverErrors.transportRate}
+          />
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField
               id="sale-discount"
@@ -286,6 +300,12 @@ export function NewSaleForm({
               <dt className="text-brand-brown">Discount</dt>
               <dd className="tabular-nums">− {formatKobo(totals.discountKobo)}</dd>
             </div>
+            {transportRate !== null && (
+              <div className="flex justify-between">
+                <dt className="text-brand-brown">Transport</dt>
+                <dd className="tabular-nums">{formatKobo(totals.transportKobo)}</dd>
+              </div>
+            )}
             <div className="flex justify-between border-t border-brand-espresso/10 pt-2 text-base font-medium">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatKobo(totals.totalKobo)}</dd>

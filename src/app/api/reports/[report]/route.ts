@@ -19,18 +19,19 @@ async function salesSheet(range: ReportRange) {
   const { rows, summary } = await getSalesReport(range);
   return {
     name: "Sales",
-    columns: [text("Sale"), text("Date"), text("Customer", 32), text("Products"), money("Total"), money("Paid"), money("Due")],
+    columns: [text("Sale"), text("Date"), text("Customer", 32), text("Products"), money("Transport"), money("Total"), money("Paid"), money("Due")],
     rows: [
       ...rows.map((row) => [
         formatSaleNumber(row.id),
         row.saleDate,
         row.customerName,
         row.itemCount,
+        row.transportKobo,
         row.totalKobo,
         row.amountPaidKobo,
         row.amountDueKobo,
       ]),
-      ["Totals", "", "", "", summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
+      ["Totals", "", "", "", summary.transportKobo, summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
     ],
   };
 }
@@ -39,18 +40,19 @@ async function purchasesSheet(range: ReportRange) {
   const { rows, summary } = await getPurchasesReport(range);
   return {
     name: "Purchases",
-    columns: [text("Purchase"), text("Date"), text("Supplier", 32), text("Products"), money("Total"), money("Paid"), money("Due")],
+    columns: [text("Purchase"), text("Date"), text("Supplier", 32), text("Products"), money("Transport"), money("Total"), money("Paid"), money("Due")],
     rows: [
       ...rows.map((row) => [
         formatPurchaseReference(row.id),
         row.purchaseDate,
         row.supplierName,
         row.itemCount,
+        row.transportKobo,
         row.totalKobo,
         row.amountPaidKobo,
         row.amountDueKobo,
       ]),
-      ["Totals", "", "", "", summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
+      ["Totals", "", "", "", summary.transportKobo, summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
     ],
   };
 }
@@ -92,6 +94,7 @@ async function profitabilitySheet(range: ReportRange) {
       ...rows.map((row) => [row.name, row.packageType, row.quantity, row.salesKobo, row.costKobo, row.profitKobo]),
       ["Discounts given", "", "", -summary.discountKobo, null, -summary.discountKobo],
       ["Totals", "", summary.quantity, summary.salesKobo - summary.discountKobo, summary.costKobo, summary.profitKobo],
+      ["Transport charged, not in the totals", "", "", summary.transportKobo, null, null],
     ],
   };
 }

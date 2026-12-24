@@ -28,12 +28,13 @@ export default async function ProfitabilityReportPage({ searchParams }: PageProp
     <ReportPage
       kind="profitability"
       title="Profitability report"
-      description="Product figures are before discounts, which apply to whole sales."
+      description="Product figures are before discounts, which apply to whole sales. Transport is shown on its own and isn't part of the profit."
       range={range}
       isEmpty={rows.length === 0}
       stats={[
         { label: "Sales before discounts", value: formatKobo(summary.salesKobo) },
         { label: "Discounts given", value: formatKobo(summary.discountKobo) },
+        { label: "Transport charged", value: formatKobo(summary.transportKobo) },
         { label: "Cost", value: formatKobo(summary.costKobo) },
         { label: "Profit after discounts", value: formatKobo(summary.profitKobo) },
       ]}

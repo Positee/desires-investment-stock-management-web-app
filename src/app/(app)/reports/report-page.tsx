@@ -68,7 +68,7 @@ export function ReportPage({ kind, title, description, range, stats, isEmpty, ch
         </Form>
       )}
 
-      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4 print:grid-cols-5">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5 print:p-3">
             <dt className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">{stat.label}</dt>

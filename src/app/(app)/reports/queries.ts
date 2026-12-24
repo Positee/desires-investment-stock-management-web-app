@@ -4,11 +4,12 @@ import { db } from "@/db";
 import { customers, products, purchaseItems, purchases, saleItems, sales, suppliers } from "@/db/schema";
 import { summariseProfit, type ReportRange } from "@/lib/reports";
 
-type BalanceRow = { totalKobo: number; amountPaidKobo: number; amountDueKobo: number };
+type BalanceRow = { transportKobo: number; totalKobo: number; amountPaidKobo: number; amountDueKobo: number };
 
 function summariseBalances(rows: BalanceRow[]) {
-  const summary = { totalKobo: 0, amountPaidKobo: 0, amountDueKobo: 0 };
+  const summary = { transportKobo: 0, totalKobo: 0, amountPaidKobo: 0, amountDueKobo: 0 };
   for (const row of rows) {
+    summary.transportKobo += row.transportKobo;
     summary.totalKobo += row.totalKobo;
     summary.amountPaidKobo += row.amountPaidKobo;
     summary.amountDueKobo += row.amountDueKobo;
@@ -23,6 +24,7 @@ export async function getSalesReport({ from, to }: ReportRange) {
       saleDate: sales.saleDate,
       customerName: customers.name,
       itemCount: count(saleItems.id),
+      transportKobo: sales.transportKobo,
       totalKobo: sales.totalKobo,
       amountPaidKobo: sales.amountPaidKobo,
       amountDueKobo: sales.amountDueKobo,
@@ -43,6 +45,7 @@ export async function getPurchasesReport({ from, to }: ReportRange) {
       purchaseDate: purchases.purchaseDate,
       supplierName: suppliers.name,
       itemCount: count(purchaseItems.id),
+      transportKobo: purchases.transportKobo,
       totalKobo: purchases.totalKobo,
       amountPaidKobo: purchases.amountPaidKobo,
       amountDueKobo: purchases.amountDueKobo,
@@ -84,7 +87,7 @@ export async function getStockReport() {
 
 export async function getProfitabilityReport({ from, to }: ReportRange) {
   const inRange = and(eq(sales.status, "completed"), between(sales.saleDate, from, to));
-  const [lines, [{ discountKobo }]] = await Promise.all([
+  const [lines, [{ discountKobo, transportKobo }]] = await Promise.all([
     db
       .select({
         id: products.id,
@@ -100,11 +103,17 @@ export async function getProfitabilityReport({ from, to }: ReportRange) {
       .where(inRange)
       .groupBy(products.id)
       .orderBy(asc(products.name)),
-    db.select({ discountKobo: sum(sales.discountKobo).mapWith(Number) }).from(sales).where(inRange),
+    db
+      .select({
+        discountKobo: sum(sales.discountKobo).mapWith(Number),
+        transportKobo: sum(sales.transportKobo).mapWith(Number),
+      })
+      .from(sales)
+      .where(inRange),
   ]);
 
   return {
     rows: lines.map((line) => ({ ...line, profitKobo: line.salesKobo - line.costKobo })),
-    summary: summariseProfit(lines, discountKobo ?? 0),
+    summary: { ...summariseProfit(lines, discountKobo ?? 0), transportKobo: transportKobo ?? 0 },
   };
 }

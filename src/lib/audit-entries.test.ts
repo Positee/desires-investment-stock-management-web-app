@@ -43,6 +43,21 @@ describe("describeAuditEntry", () => {
     expect(view.lines).toEqual(["Layer Feed × 3 at ₦12,500.00. Stock 20 → 17"]);
   });
 
+  it("shows transport only on entries that charged it", () => {
+    const withTransport = {
+      ...saleEntry,
+      changes: { ...saleEntry.changes, transportRateKobo: 30_000, transportKobo: 90_000 },
+    };
+
+    expect(describeAuditEntry(parseAuditEntry(withTransport), names).details).toContainEqual({
+      label: "Transport",
+      value: "₦900.00 (₦300.00 per item)",
+    });
+    expect(
+      describeAuditEntry(parseAuditEntry(saleEntry), names).details.some((detail) => detail.label === "Transport"),
+    ).toBe(false);
+  });
+
   it("summarises a purchase paid in full", () => {
     const view = describeAuditEntry(
       parseAuditEntry({

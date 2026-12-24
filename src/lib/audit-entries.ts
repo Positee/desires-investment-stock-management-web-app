@@ -100,6 +100,8 @@ const saleChanges = z.object({
   subtotalKobo: kobo,
   discountBasisPoints: z.number().int(),
   discountKobo: kobo,
+  transportRateKobo: kobo.optional(),
+  transportKobo: kobo.optional(),
   totalKobo: kobo,
   amountPaidKobo: kobo,
   amountDueKobo: kobo,
@@ -109,6 +111,8 @@ const saleChanges = z.object({
 const purchaseChanges = z.object({
   supplierId: id,
   purchaseDate: z.string(),
+  transportRateKobo: kobo.optional(),
+  transportKobo: kobo.optional(),
   totalKobo: kobo,
   amountPaidKobo: kobo,
   amountDueKobo: kobo,
@@ -542,6 +546,12 @@ function formatProductField(
   return String(value);
 }
 
+function transportDetails({ transportKobo, transportRateKobo }: { transportKobo?: number; transportRateKobo?: number }) {
+  return transportKobo && transportRateKobo
+    ? [{ label: "Transport", value: `${formatKobo(transportKobo)} (${formatKobo(transportRateKobo)} per item)` }]
+    : [];
+}
+
 export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): AuditEntryView {
   switch (entry.action) {
     case AUDIT_ACTIONS.saleCreated: {
@@ -561,6 +571,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
               ? `${formatBasisPoints(changes.discountBasisPoints)} (${formatKobo(changes.discountKobo)})`
               : NONE,
           },
+          ...transportDetails(changes),
           { label: "Total", value: formatKobo(changes.totalKobo) },
           { label: "Amount paid", value: formatKobo(changes.amountPaidKobo) },
           { label: "Amount due", value: formatKobo(changes.amountDueKobo) },
@@ -579,6 +590,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         details: [
           { label: "Date received", value: formatIsoDate(changes.purchaseDate) },
           { label: "Supplier", value: supplier },
+          ...transportDetails(changes),
           { label: "Total", value: formatKobo(changes.totalKobo) },
           { label: "Amount paid", value: formatKobo(changes.amountPaidKobo) },
           { label: "Amount due", value: formatKobo(changes.amountDueKobo) },

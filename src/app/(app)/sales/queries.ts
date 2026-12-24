@@ -60,6 +60,8 @@ export async function getSale(saleId: number) {
         subtotalKobo: sales.subtotalKobo,
         discountBasisPoints: sales.discountBasisPoints,
         discountKobo: sales.discountKobo,
+        transportRateKobo: sales.transportRateKobo,
+        transportKobo: sales.transportKobo,
         totalKobo: sales.totalKobo,
         amountPaidKobo: sales.amountPaidKobo,
         amountDueKobo: sales.amountDueKobo,

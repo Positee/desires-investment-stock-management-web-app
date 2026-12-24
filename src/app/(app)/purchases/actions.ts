@@ -8,19 +8,21 @@ import { isUniqueViolation } from "@/db/errors";
 import { products, purchaseItems, purchases, suppliers } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
+import { calculateTransport } from "@/lib/transport";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
-import { nairaAmount, pastOrTodayDate, productLines } from "@/lib/validation";
+import { nairaAmount, pastOrTodayDate, productLines, transportRate } from "@/lib/validation";
 
 const purchaseInput = z.object({
   idempotencyKey: z.uuid(),
   supplierId: z.number("Choose a supplier.").int().positive("Choose a supplier."),
   purchaseDate: pastOrTodayDate("purchase date"),
   items: productLines,
-  total: nairaAmount("Enter the purchase total, like 250,000.00.").refine(
+  productsTotal: nairaAmount("Enter the products total, like 250,000.00.").refine(
     (kobo) => kobo > 0,
-    "The purchase total must be more than ₦0.",
+    "The products total must be more than ₦0.",
   ),
+  transportRate,
   amountPaid: nairaAmount("Enter the amount paid, like 100,000.00. Use 0 if nothing was paid."),
 });
 
@@ -63,7 +65,21 @@ export async function createPurchase(
     return { ok: false, error: "Check the highlighted fields.", fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const { idempotencyKey, supplierId, purchaseDate, items, total, amountPaid } = parsed.data;
+  const {
+    idempotencyKey,
+    supplierId,
+    purchaseDate,
+    items,
+    productsTotal,
+    transportRate: transportRateKobo,
+    amountPaid,
+  } = parsed.data;
+  const transportKobo = calculateTransport(transportRateKobo, items);
+  const total = productsTotal + transportKobo;
+
+  if (!Number.isSafeInteger(total)) {
+    return { ok: false, error: "This purchase is too large to record in one go. Split it into smaller purchases." };
+  }
 
   if (amountPaid > total) {
     return {
@@ -123,6 +139,8 @@ export async function createPurchase(
         .values({
           supplierId,
           purchaseDate,
+          transportRateKobo,
+          transportKobo,
           totalKobo: total,
           amountPaidKobo: amountPaid,
           amountDueKobo: total - amountPaid,
@@ -150,6 +168,8 @@ export async function createPurchase(
         changes: {
           supplierId,
           purchaseDate,
+          transportRateKobo,
+          transportKobo,
           totalKobo: total,
           amountPaidKobo: amountPaid,
           amountDueKobo: total - amountPaid,

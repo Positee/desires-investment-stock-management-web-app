@@ -3,6 +3,7 @@ import { businessToday } from "./dates";
 import { findEmailProblem } from "./email";
 import { parseNairaToKobo } from "./money";
 import { findPhoneListProblem, parsePhone } from "./phone";
+import { TRANSPORT_RATE_PROBLEM } from "./transport";
 
 const MAX_LINE_QUANTITY = 1_000_000;
 
@@ -85,3 +86,8 @@ export const productLines = z
     (items) => new Set(items.map((item) => item.productId)).size === items.length,
     "Each product can only appear once. Change the quantity instead.",
   );
+
+export const transportRate = nairaAmount(TRANSPORT_RATE_PROBLEM)
+  .refine((kobo) => kobo > 0, TRANSPORT_RATE_PROBLEM)
+  .nullable()
+  .transform((kobo) => kobo ?? 0);

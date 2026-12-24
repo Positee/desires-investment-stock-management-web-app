@@ -1,3 +1,5 @@
+import { calculateTransport } from "./transport";
+
 type SaleLine = {
   unitPriceKobo: number;
   quantity: number;
@@ -6,23 +8,31 @@ type SaleLine = {
 type SaleTotalsInput = {
   lines: SaleLine[];
   discountBasisPoints: number;
+  transportRateKobo: number;
   amountPaidKobo: number;
 };
 
 const BASIS_POINTS_DENOMINATOR = BigInt(10_000);
 const HALF_BASIS_POINTS_DENOMINATOR = BigInt(5_000);
 
-export function calculateSaleTotals({ lines, discountBasisPoints, amountPaidKobo }: SaleTotalsInput) {
+export function calculateSaleTotals({
+  lines,
+  discountBasisPoints,
+  transportRateKobo,
+  amountPaidKobo,
+}: SaleTotalsInput) {
   const subtotalKobo = lines.reduce((sum, line) => sum + line.unitPriceKobo * line.quantity, 0);
   const discountKobo = Number(
     (BigInt(subtotalKobo) * BigInt(discountBasisPoints) + HALF_BASIS_POINTS_DENOMINATOR) /
       BASIS_POINTS_DENOMINATOR,
   );
-  const totalKobo = subtotalKobo - discountKobo;
+  const transportKobo = calculateTransport(transportRateKobo, lines);
+  const totalKobo = subtotalKobo - discountKobo + transportKobo;
 
   return {
     subtotalKobo,
     discountKobo,
+    transportKobo,
     totalKobo,
     amountDueKobo: totalKobo - amountPaidKobo,
   };

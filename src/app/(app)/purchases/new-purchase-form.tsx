@@ -7,7 +7,8 @@ import { Combobox } from "@/components/ui/combobox";
 import { TextField } from "@/components/ui/text-field";
 import { withoutFieldErrors, type FieldErrors } from "@/lib/action-result";
 import { businessToday } from "@/lib/dates";
-import { formatKobo, parseNairaToKobo } from "@/lib/money";
+import { formatKobo, formatNairaInput, parseNairaToKobo } from "@/lib/money";
+import { calculateTransport } from "@/lib/transport";
 import { NewContactPanel } from "../new-contact-panel";
 import {
   createLineDraft,
@@ -19,6 +20,7 @@ import {
 } from "../product-lines-editor";
 import type { ProductOption } from "../products/actions";
 import type { CloseGuard } from "../record-dialog";
+import { TransportChargeField } from "../transport-charge-field";
 import { createSupplier, type SupplierOption } from "../suppliers/actions";
 import { createPurchase, type CreatedPurchase } from "./actions";
 
@@ -46,7 +48,8 @@ export function NewPurchaseForm({
   const [isAddingSupplier, setIsAddingSupplier] = useState(false);
   const [purchaseDate, setPurchaseDate] = useState(businessToday);
   const [lines, setLines] = useState<ProductLineDraft[]>(() => [createLineDraft(FIRST_LINE_KEY)]);
-  const [total, setTotal] = useState("");
+  const [productsTotal, setProductsTotal] = useState("");
+  const [transportRate, setTransportRate] = useState<string | null>(null);
   const [amountPaid, setAmountPaid] = useState("");
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -57,7 +60,8 @@ export function NewPurchaseForm({
     supplierId !== null ||
     isAddingSupplier ||
     lines.some((line) => line.productId !== null) ||
-    total.trim() !== "" ||
+    productsTotal.trim() !== "" ||
+    transportRate !== null ||
     amountPaid.trim() !== "";
 
   useEffect(() => {
@@ -78,12 +82,22 @@ export function NewPurchaseForm({
   };
 
   const productOptions = withCreatedProducts(initialProducts, createdProducts);
-  const totalKobo = total.trim() ? parseNairaToKobo(total) : null;
+  const productsTotalKobo = productsTotal.trim() ? parseNairaToKobo(productsTotal) : null;
+  const transportKobo = calculateTransport(
+    parseNairaToKobo(transportRate ?? "") ?? 0,
+    lines.flatMap((line) => {
+      const quantity = Number(line.quantity);
+      return line.productId && Number.isInteger(quantity) && quantity > 0 ? [{ quantity }] : [];
+    }),
+  );
+  const totalKobo = productsTotalKobo === null ? null : productsTotalKobo + transportKobo;
   const amountPaidKobo = amountPaid.trim() ? parseNairaToKobo(amountPaid) : null;
   const amountDueKobo = Math.max((totalKobo ?? 0) - (amountPaidKobo ?? 0), 0);
 
-  const totalError =
-    total.trim() && totalKobo === null ? "Enter an amount like 250,000.00." : serverErrors.total;
+  const productsTotalError =
+    productsTotal.trim() && productsTotalKobo === null
+      ? "Enter an amount like 250,000.00."
+      : serverErrors.productsTotal;
   const amountPaidError =
     amountPaid.trim() && amountPaidKobo === null
       ? "Enter an amount like 100,000.00."
@@ -106,7 +120,8 @@ export function NewPurchaseForm({
           productId: line.productId ?? 0,
           quantity: Number(line.quantity) || 0,
         })),
-        total,
+        productsTotal,
+        transportRate,
         amountPaid,
       });
       setIsAwaitingRetry(false);
@@ -194,20 +209,29 @@ export function NewPurchaseForm({
           >
             Payment
           </h3>
+          <TransportChargeField
+            id="purchase-transport"
+            rate={transportRate}
+            onChange={(rate) => {
+              setTransportRate(rate);
+              clearErrors("transportRate", "amountPaid");
+            }}
+            serverError={serverErrors.transportRate}
+          />
           <div className="grid gap-5 sm:grid-cols-2">
             <TextField
               id="purchase-total"
-              label="Purchase total"
+              label="Products total"
               inputMode="decimal"
               placeholder="0.00"
               startAdornment="₦"
-              value={total}
+              value={productsTotal}
               onChange={(event) => {
-                setTotal(event.target.value);
-                clearErrors("total", "amountPaid");
+                setProductsTotal(event.target.value);
+                clearErrors("productsTotal", "amountPaid");
               }}
-              error={totalError}
-              hint="What the supplier charged for everything above."
+              error={productsTotalError}
+              hint="What the supplier charged for the products above, without transport."
             />
             <TextField
               id="purchase-amount-paid"
@@ -226,7 +250,7 @@ export function NewPurchaseForm({
                 totalKobo > 0 && (
                   <button
                     type="button"
-                    onClick={() => setAmountPaid(total)}
+                    onClick={() => setAmountPaid(formatNairaInput(totalKobo))}
                     className="font-medium text-brand-brown underline-offset-4 hover:underline"
                   >
                     Paid in full
@@ -237,6 +261,18 @@ export function NewPurchaseForm({
           </div>
 
           <dl className="flex flex-col gap-2 rounded-3xl bg-surface-cream p-5 text-sm">
+            {transportRate !== null && (
+              <>
+                <div className="flex justify-between">
+                  <dt className="text-brand-brown">Products</dt>
+                  <dd className="tabular-nums">{formatKobo(productsTotalKobo ?? 0)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-brand-brown">Transport</dt>
+                  <dd className="tabular-nums">{formatKobo(transportKobo)}</dd>
+                </div>
+              </>
+            )}
             <div className="flex justify-between text-base font-medium">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatKobo(totalKobo ?? 0)}</dd>

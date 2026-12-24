@@ -108,6 +108,17 @@ export default async function ReceiptPage({ params }: PageProps<"/sales/[id]/rec
                   <td className={documentNumberCellClasses}>−{formatDocumentAmount(sale.discountKobo)}</td>
                 </tr>
               )}
+              {sale.transportKobo > 0 && (
+                <tr>
+                  <td className={documentCellClasses} />
+                  <td className={documentCellClasses}>Transport charges</td>
+                  <td className={documentNumberCellClasses}>{formatDocumentPrice(sale.transportRateKobo)}</td>
+                  <td className={documentNumberCellClasses}>
+                    {formatQuantity(totalQuantity, hasOnePackageType ? firstItem.packageType : "item")}
+                  </td>
+                  <td className={documentNumberCellClasses}>{formatDocumentAmount(sale.transportKobo)}</td>
+                </tr>
+              )}
               {totals.map((total) => (
                 <tr key={total.label}>
                   <th scope="row" colSpan={4} className={documentNumberCellClasses}>{total.label}</th>

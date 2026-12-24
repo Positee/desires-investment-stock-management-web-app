@@ -143,6 +143,24 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                 ))}
               </tbody>
               <tfoot className={tableFootClasses}>
+                {purchase.transportKobo > 0 && (
+                  <>
+                    <tr className={tableFootRowClasses}>
+                      <th scope="row" className="px-4 pt-3 pb-2 text-right font-normal text-brand-brown max-md:text-left">
+                        Products
+                      </th>
+                      <td className="px-4 pt-3 pb-2 text-right">
+                        {formatKobo(purchase.totalKobo - purchase.transportKobo)}
+                      </td>
+                    </tr>
+                    <tr className={tableFootRowClasses}>
+                      <th scope="row" className="px-4 py-2 text-right font-normal text-brand-brown max-md:text-left">
+                        Transport ({formatKobo(purchase.transportRateKobo)} per item)
+                      </th>
+                      <td className="px-4 py-2 text-right">{formatKobo(purchase.transportKobo)}</td>
+                    </tr>
+                  </>
+                )}
                 <tr className={tableFootRowClasses}>
                   <th scope="row" className="px-4 py-3 text-right font-medium text-brand-espresso max-md:text-left">
                     Total cost

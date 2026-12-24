@@ -130,6 +130,8 @@ export const sales = pgTable(
     subtotalKobo: kobo("subtotal_kobo"),
     discountBasisPoints: integer("discount_basis_points").notNull().default(0),
     discountKobo: kobo("discount_kobo"),
+    transportRateKobo: kobo("transport_rate_kobo").default(0),
+    transportKobo: kobo("transport_kobo").default(0),
     totalKobo: kobo("total_kobo"),
     amountPaidKobo: kobo("amount_paid_kobo"),
     amountDueKobo: kobo("amount_due_kobo"),
@@ -154,7 +156,11 @@ export const sales = pgTable(
     ),
     check(
       "sales_total_matches",
-      sql`${table.totalKobo} = ${table.subtotalKobo} - ${table.discountKobo}`,
+      sql`${table.totalKobo} = ${table.subtotalKobo} - ${table.discountKobo} + ${table.transportKobo}`,
+    ),
+    check(
+      "sales_transport_covers_rate",
+      sql`${table.transportRateKobo} >= 0 and ${table.transportKobo} >= ${table.transportRateKobo}`,
     ),
     check(
       "sales_amount_paid_within_total",
@@ -268,6 +274,8 @@ export const purchases = pgTable(
       .notNull()
       .references(() => suppliers.id),
     purchaseDate: date("purchase_date").notNull(),
+    transportRateKobo: kobo("transport_rate_kobo").default(0),
+    transportKobo: kobo("transport_kobo").default(0),
     totalKobo: kobo("total_kobo"),
     amountPaidKobo: kobo("amount_paid_kobo"),
     amountDueKobo: kobo("amount_due_kobo"),
@@ -282,6 +290,11 @@ export const purchases = pgTable(
     index("purchases_supplier_id_idx").on(table.supplierId),
     index("purchases_purchase_date_idx").on(table.purchaseDate),
     check("purchases_total_positive", sql`${table.totalKobo} > 0`),
+    check(
+      "purchases_transport_covers_rate",
+      sql`${table.transportRateKobo} >= 0 and ${table.transportKobo} >= ${table.transportRateKobo}`,
+    ),
+    check("purchases_transport_below_total", sql`${table.transportKobo} < ${table.totalKobo}`),
     check(
       "purchases_amount_paid_within_total",
       sql`${table.amountPaidKobo} >= 0 and ${table.amountPaidKobo} <= ${table.totalKobo}`,

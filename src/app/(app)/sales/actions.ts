@@ -11,7 +11,7 @@ import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { formatKobo, parsePercentToBasisPoints } from "@/lib/money";
 import { calculateSaleTotals, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
-import { nairaAmount, pastOrTodayDate, productLines } from "@/lib/validation";
+import { nairaAmount, pastOrTodayDate, productLines, transportRate } from "@/lib/validation";
 
 const saleInput = z.object({
   idempotencyKey: z.uuid(),
@@ -27,6 +27,7 @@ const saleInput = z.object({
     }
     return basisPoints;
   }),
+  transportRate,
   amountPaid: nairaAmount("Enter the amount paid, like 25,000.00. Use 0 if nothing was paid."),
   expectedTotalKobo: z.number().int().nonnegative(),
 });
@@ -59,8 +60,16 @@ export async function createSale(
     return { ok: false, error: "Check the highlighted fields.", fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const { idempotencyKey, customerId, saleDate, items, discountPercent, amountPaid, expectedTotalKobo } =
-    parsed.data;
+  const {
+    idempotencyKey,
+    customerId,
+    saleDate,
+    items,
+    discountPercent,
+    transportRate: transportRateKobo,
+    amountPaid,
+    expectedTotalKobo,
+  } = parsed.data;
 
   const alreadyRecorded = await findSaleByIdempotencyKey(idempotencyKey);
   if (alreadyRecorded) return { ok: true, data: alreadyRecorded };
@@ -122,10 +131,11 @@ export async function createSale(
       const totals = calculateSaleTotals({
         lines: lines.map(({ product, quantity }) => ({ unitPriceKobo: product.salesPriceKobo, quantity })),
         discountBasisPoints: discountPercent,
+        transportRateKobo,
         amountPaidKobo: amountPaid,
       });
 
-      if (!Number.isSafeInteger(totals.subtotalKobo)) {
+      if (!Number.isSafeInteger(totals.subtotalKobo) || !Number.isSafeInteger(totals.totalKobo)) {
         throw new SaleRejectedError("This sale is too large to record in one go. Split it into smaller sales.");
       }
 
@@ -149,6 +159,8 @@ export async function createSale(
           subtotalKobo: totals.subtotalKobo,
           discountBasisPoints: discountPercent,
           discountKobo: totals.discountKobo,
+          transportRateKobo,
+          transportKobo: totals.transportKobo,
           totalKobo: totals.totalKobo,
           amountPaidKobo: amountPaid,
           amountDueKobo: totals.amountDueKobo,
@@ -184,6 +196,7 @@ export async function createSale(
           customerId,
           saleDate,
           discountBasisPoints: discountPercent,
+          transportRateKobo,
           amountPaidKobo: amountPaid,
           ...totals,
           items: lines.map(({ product, quantity }) => ({
