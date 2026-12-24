@@ -22,6 +22,23 @@ export function formatQuantity(quantity: number, packageType: PackageType) {
   return `${quantity.toLocaleString("en-NG")} ${packageType}${quantity === 1 ? "" : "s"}`;
 }
 
+type PackageStock = {
+  packageType: PackageType;
+  productCount: number;
+  quantity: number;
+  costKobo: number;
+  sellingKobo: number;
+};
+
+export function summariseStock(packages: PackageStock[]) {
+  return {
+    totalProducts: packages.reduce((total, { productCount }) => total + productCount, 0),
+    costKobo: packages.reduce((total, { costKobo }) => total + costKobo, 0),
+    sellingKobo: packages.reduce((total, { sellingKobo }) => total + sellingKobo, 0),
+    quantities: packages.map(({ packageType, quantity }) => ({ packageType, quantity })),
+  };
+}
+
 export function formatPackageType(packageType: PackageType) {
   return packageType[0].toUpperCase() + packageType.slice(1);
 }

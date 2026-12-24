@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, or, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
 import {
   categories,
@@ -11,7 +11,7 @@ import {
   supplierProducts,
   user,
 } from "@/db/schema";
-import { parseProductCode, type ProductStatus } from "@/lib/products";
+import { parseProductCode, summariseStock, type ProductStatus } from "@/lib/products";
 
 export const PRODUCTS_PAGE_SIZE = 20;
 
@@ -131,7 +131,7 @@ export async function getProductsPage({ search, categoryId, status, page }: Prod
     search ? searchCondition(search) : undefined,
   );
 
-  const [rows, [{ totalProducts }]] = await Promise.all([
+  const [rows, stockByPackage] = await Promise.all([
     db
       .select({
         id: products.id,
@@ -152,10 +152,21 @@ export async function getProductsPage({ search, categoryId, status, page }: Prod
       .orderBy(asc(products.name))
       .limit(PRODUCTS_PAGE_SIZE)
       .offset((page - 1) * PRODUCTS_PAGE_SIZE),
-    db.select({ totalProducts: count() }).from(products).where(where),
+    db
+      .select({
+        packageType: products.packageType,
+        productCount: count(),
+        quantity: sum(products.stockQuantity).mapWith(Number),
+        costKobo: sum(sql`${products.stockQuantity} * ${products.purchasePriceKobo}`).mapWith(Number),
+        sellingKobo: sum(sql`${products.stockQuantity} * ${products.salesPriceKobo}`).mapWith(Number),
+      })
+      .from(products)
+      .where(where)
+      .groupBy(products.packageType)
+      .orderBy(asc(products.packageType)),
   ]);
 
-  return { rows, totalProducts };
+  return { rows, ...summariseStock(stockByPackage) };
 }
 
 export async function getProduct(productId: number) {

@@ -118,7 +118,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                     data-label="Credit with supplier"
                     className={`${numberCellClasses} ${purchase.creditKobo > 0 ? "font-medium text-status-warning" : "text-brand-espresso/40"}`}
                   >
-                    {purchase.creditKobo > 0 ? formatKobo(purchase.creditKobo) : purchase.creditClearedKobo > 0 ? "Settled" : "—"}
+                    {purchase.creditKobo > 0 ? formatKobo(purchase.creditKobo) : purchase.creditClearedKobo > 0 ? "Cleared" : "—"}
                   </td>
                   <td data-row-actions className="px-4 py-3 max-md:p-0 max-md:pt-1">
                     <div className="flex flex-col items-start gap-2 max-md:flex-row max-md:flex-wrap max-md:items-center">

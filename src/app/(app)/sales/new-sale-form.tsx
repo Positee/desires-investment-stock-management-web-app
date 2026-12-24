@@ -318,7 +318,7 @@ export function NewSaleForm({
             </div>
             {totals.creditKobo > 0 && (
               <div className="flex justify-between font-medium text-status-warning">
-                <dt>Overpaid, owed back to the customer</dt>
+                <dt>Credit owed to customer</dt>
                 <dd className="tabular-nums">{formatKobo(totals.creditKobo)}</dd>
               </div>
             )}

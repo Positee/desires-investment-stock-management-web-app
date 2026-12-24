@@ -270,7 +270,7 @@ export function NewPurchaseForm({
             </div>
             {creditKobo > 0 && (
               <div className="flex justify-between font-medium text-status-warning">
-                <dt>Overpaid, held by the supplier</dt>
+                <dt>Credit with supplier</dt>
                 <dd className="tabular-nums">{formatKobo(creditKobo)}</dd>
               </div>
             )}
