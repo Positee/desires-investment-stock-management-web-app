@@ -41,7 +41,7 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
         { label: "Sales", value: rows.length.toLocaleString("en-NG") },
         { label: "Transport", value: formatKobo(summary.transportKobo) },
         { label: "Sales total", value: formatKobo(summary.totalKobo) },
-        { label: "Collected", value: formatKobo(summary.amountPaidKobo) },
+        { label: "Paid", value: formatKobo(summary.amountPaidKobo) },
         { label: "Outstanding", value: formatKobo(summary.amountDueKobo) },
         ...(summary.creditKobo > 0 ? [{ label: "Credit", value: formatKobo(summary.creditKobo) }] : []),
         ...(summary.creditClearedKobo > 0

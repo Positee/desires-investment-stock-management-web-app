@@ -32,11 +32,11 @@ type SupplierSettingsTableProps = {
 };
 
 export function SupplierSettingsTable({ suppliers, defaultSupplierId, isSearching }: SupplierSettingsTableProps) {
-  const [savingId, setSavingId] = useState<number | null>(null);
+  const [savingId, setSavingId] = useState<number | "none" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function chooseSupplier(supplierId: number) {
-    setSavingId(supplierId);
+  async function chooseSupplier(supplierId: number | null) {
+    setSavingId(supplierId ?? "none");
     setError(null);
     try {
       const result = await saveDefaultSupplier(supplierId);
@@ -115,6 +115,17 @@ export function SupplierSettingsTable({ suppliers, defaultSupplierId, isSearchin
         The selected supplier will be preselected when you record a new purchase. Click a supplier name to edit its
         details.
       </p>
+      {defaultSupplierId !== null && (
+        <Button
+          variant="ghost"
+          size="small"
+          className="self-start"
+          disabled={savingId !== null}
+          onClick={() => chooseSupplier(null)}
+        >
+          {savingId === "none" ? "Saving…" : "Remove default supplier"}
+        </Button>
+      )}
     </div>
   );
 }

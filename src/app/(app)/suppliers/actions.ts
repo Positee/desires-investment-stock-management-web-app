@@ -329,7 +329,7 @@ export async function setSupplierArchived(supplierId: number, archive: boolean):
           .from(companySettings)
           .where(eq(companySettings.defaultSupplierId, supplierId));
         if (defaultUse) {
-          throw new SupplierRejectedError("This is the default supplier. Choose another one in Settings first.");
+          throw new SupplierRejectedError("This is the default supplier. Choose another one or remove it in Settings first.");
         }
       }
 

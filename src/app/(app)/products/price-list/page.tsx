@@ -62,7 +62,6 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
   const sharedPackageType = products.every((product) => product.packageType === firstProduct.packageType)
     ? firstProduct?.packageType
     : undefined;
-  const sharedUnit = isSupplierList && sharedPackageType === "bag" ? "25kg/bag" : `per ${sharedPackageType}`;
   const supplierOption = supplier && {
     label: `${supplier.name} factory prices`,
     href: `/products/price-list?effective=${effectiveDate}`,
@@ -117,8 +116,8 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
           </nav>
           {isSupplierList && (
             <p role="note" className="text-sm text-status-warning">
-              These are the cost prices you pay {company.companyName}. Switch to your selling prices before printing a list for
-              customers.
+              These are the cost prices you pay {company.companyName}. Every active product is listed unless you link
+              products on the supplier&apos;s page. Switch to your selling prices before printing a list for customers.
             </p>
           )}
         </div>
@@ -138,7 +137,7 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
                 <th scope="col" className={`${documentCellClasses} text-center`}>FEED CODE</th>
                 <th scope="col" className={`${documentNumberCellClasses} uppercase`}>
                   New price (₦)
-                  {sharedPackageType && <span className="block">{sharedUnit}</span>}
+                  {sharedPackageType && <span className="block">per {sharedPackageType}</span>}
                 </th>
               </tr>
             </thead>

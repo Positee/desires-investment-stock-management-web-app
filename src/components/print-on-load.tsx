@@ -8,7 +8,9 @@ export function PrintOnLoad() {
     if (!url.searchParams.has("print")) return;
 
     let isCancelled = false;
-    const picturesReady = [...document.images].map((image) => image.decode().catch(() => undefined));
+    const picturesReady = [...document.images]
+      .filter((image) => image.getClientRects().length > 0)
+      .map((image) => image.decode().catch(() => undefined));
     Promise.all([document.fonts.ready, ...picturesReady]).then(() => {
       if (isCancelled) return;
       url.searchParams.delete("print");
