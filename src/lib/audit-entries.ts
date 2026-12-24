@@ -52,7 +52,7 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
   category: "Categories",
   staff: "Staff records",
   account: "User accounts",
-  company: "Company settings",
+  company: "Settings",
 };
 
 export type AuditNames = {
@@ -728,8 +728,8 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
 
     case AUDIT_ACTIONS.companyUpdated:
       return editView(
-        "Company settings edited",
-        { label: "Company settings", href: "/settings/company" },
+        "Settings edited",
+        { label: "Settings", href: "/settings/company" },
         describeFieldChanges(entry.changes, COMPANY_FIELD_LABELS, formatCompanyField),
       );
 

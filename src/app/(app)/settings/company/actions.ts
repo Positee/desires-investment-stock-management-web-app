@@ -28,7 +28,7 @@ export type CompanyInput = z.input<typeof companyInput>;
 export async function saveCompanySettings(input: CompanyInput): Promise<ActionResult<null>> {
   const currentUser = await getCurrentUser();
   if (currentUser.role !== ROLES.superAdmin) {
-    return { ok: false, error: "Only a super admin can change the company settings." };
+    return { ok: false, error: "Only a super admin can change the settings." };
   }
 
   const parsed = companyInput.safeParse(input);

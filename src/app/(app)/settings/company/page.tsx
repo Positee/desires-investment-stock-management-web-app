@@ -4,7 +4,7 @@ import { requireSuperAdmin } from "@/lib/session";
 import { CompanyForm } from "./company-form";
 import { getCompanyDetails } from "./queries";
 
-export const metadata: Metadata = { title: "Company settings" };
+export const metadata: Metadata = { title: "Settings" };
 
 export const instant = false;
 
@@ -15,7 +15,7 @@ export default async function CompanySettingsPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Company settings"
+        title="Settings"
         description="The details printed at the top of receipts, purchase orders and price lists."
       />
       <CompanyForm details={details} />
