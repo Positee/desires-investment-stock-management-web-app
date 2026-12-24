@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import Form from "next/form";
 import Image from "next/image";
-import { ChartColumn, FileSpreadsheet } from "lucide-react";
-import { PrintButton } from "@/components/print-button";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { ChartColumn } from "lucide-react";
+import { ExportMenu } from "@/components/export-menu";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { denseTableClasses, tableClasses, tableWrapperClasses } from "@/components/ui/table-styles";
@@ -24,7 +24,6 @@ type ReportPageProps = {
 
 export async function ReportPage({ kind, title, description, range, stats, isEmpty, children }: ReportPageProps) {
   const { companyName } = await getCompanyDetails();
-  const exportQuery = range ? `?${new URLSearchParams(range)}` : "";
   const period = range
     ? `${formatIsoDate(range.from)} to ${formatIsoDate(range.to)}`
     : `As of ${formatIsoDate(businessToday())}`;
@@ -49,13 +48,7 @@ export async function ReportPage({ kind, title, description, range, stats, isEmp
         title={title}
         description={`${description} ${period}.`}
         actions={
-          <div className="flex flex-wrap gap-3 print:hidden">
-            <PrintButton />
-            <a href={`/api/reports/${kind}${exportQuery}`} download className={buttonClasses("secondary")}>
-              <FileSpreadsheet className="size-5" aria-hidden />
-              Download Excel
-            </a>
-          </div>
+          <ExportMenu path={`/api/reports/${kind}`} query={range} />
         }
       />
 

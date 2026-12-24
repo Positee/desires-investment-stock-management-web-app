@@ -6,14 +6,12 @@ import {
   getStockReport,
 } from "@/app/(app)/reports/queries";
 import { businessToday, formatBusinessDateTime } from "@/lib/dates";
-import { excelResponse, type ExcelColumn } from "@/lib/excel";
+import { exportResponse } from "@/lib/export-response";
+import { moneyColumn as money, readExportFormat, textColumn as text } from "@/lib/exports";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { readReportRange, REPORT_KINDS, type ReportRange } from "@/lib/reports";
 import { formatSaleNumber } from "@/lib/sales";
 import { requireSuperAdmin } from "@/lib/session";
-
-const text = (header: string, width = 16): ExcelColumn => ({ header, width });
-const money = (header: string): ExcelColumn => ({ header: `${header} (NGN)`, width: 24, isMoney: true });
 
 async function salesSheet(range: ReportRange) {
   const { rows, summary } = await getSalesReport(range);
@@ -172,5 +170,9 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/repo
   const params = request.nextUrl.searchParams;
   const range = readReportRange(params.get("from"), params.get("to"));
   const period = kind === "stock" ? businessToday() : `${range.from}-to-${range.to}`;
-  return excelResponse(`${kind}-report-${period}`, await SHEETS[kind](range));
+  return exportResponse(
+    `${kind}-report-${period}`,
+    readExportFormat(params.get("format")),
+    await SHEETS[kind](range),
+  );
 }

@@ -2,9 +2,9 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { ChevronRight, FileSpreadsheet, Filter, ScrollText, SearchX } from "lucide-react";
-import { PrintButton } from "@/components/print-button";
-import { Button, buttonClasses, ButtonLink } from "@/components/ui/button";
+import { ChevronRight, Filter, ScrollText, SearchX } from "lucide-react";
+import { ExportMenu } from "@/components/export-menu";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { DayHeadingRow } from "@/components/ui/day-heading-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -68,17 +68,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
         title="Audit log"
         description="Every change to money, stock, prices and records: who made it and when."
         actions={
-          <div className="flex flex-wrap gap-3 print:hidden">
-            <PrintButton />
-            <a
-              href={`/api/audit?${new URLSearchParams(filterQuery)}`}
-              download
-              className={buttonClasses("secondary")}
-            >
-              <FileSpreadsheet className="size-5" aria-hidden />
-              Download Excel
-            </a>
-          </div>
+          <ExportMenu path="/api/audit" query={filterQuery} />
         }
       />
 

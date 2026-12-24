@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AttentionLine } from "@/components/attention-line";
-import { PrintButton } from "@/components/print-button";
+import { ExportMenu } from "@/components/export-menu";
 import { PrintOnLoad } from "@/components/print-on-load";
 import {
   DocumentParty,
@@ -17,7 +17,7 @@ import {
 import { COMPANY_SLOGAN, DOCUMENT_SIGNATORY } from "@/lib/company";
 import { formatBasisPoints, formatDocumentAmount, formatDocumentPrice } from "@/lib/money";
 import { formatQuantity } from "@/lib/products";
-import { readReceiptPaper, RECEIPT_PAPER_LABELS, RECEIPT_PAPERS, receiptUrl } from "@/lib/receipts";
+import { listReceiptTotals, readReceiptPaper, RECEIPT_PAPER_LABELS, RECEIPT_PAPERS, receiptUrl } from "@/lib/receipts";
 import { formatReceiptNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getCompanyDetails } from "../../../settings/company/queries";
@@ -40,18 +40,10 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const [firstItem] = sale.items;
   const hasOnePackageType = sale.items.every((item) => item.packageType === firstItem.packageType);
   const totalQuantity = sale.items.reduce((sum, item) => sum + item.quantity, 0);
-  const totals = [
-    { label: "Total", value: formatDocumentAmount(sale.totalKobo) },
-    { label: "Amount paid", value: formatDocumentAmount(sale.amountPaidKobo) },
-    ...(sale.writtenOffKobo > 0
-      ? [{ label: "Written off", value: formatDocumentAmount(sale.writtenOffKobo) }]
-      : []),
-    { label: "Amount due", value: formatDocumentAmount(sale.amountDueKobo) },
-    ...(sale.creditKobo > 0 ? [{ label: "Your credit", value: formatDocumentAmount(sale.creditKobo) }] : []),
-    ...(sale.creditClearedKobo > 0
-      ? [{ label: "Credit settled", value: formatDocumentAmount(sale.creditClearedKobo) }]
-      : []),
-  ];
+  const totals = listReceiptTotals(sale).map(({ label, amountKobo }) => ({
+    label,
+    value: formatDocumentAmount(amountKobo),
+  }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,7 +69,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
               </Link>
             ))}
           </nav>
-          <PrintButton />
+          <ExportMenu path={`/api/sales/${sale.id}/receipt`} />
         </div>
       </div>
       <PrintOnLoad />

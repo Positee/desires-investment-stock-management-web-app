@@ -17,3 +17,23 @@ export function readReceiptPaper(value: string | string[] | undefined): ReceiptP
 export function receiptUrl(saleId: number, paper: ReceiptPaper, printNow = false) {
   return `/sales/${saleId}/receipt?paper=${paper}${printNow ? "&print=1" : ""}`;
 }
+
+type ReceiptBalance = {
+  totalKobo: number;
+  amountPaidKobo: number;
+  writtenOffKobo: number;
+  amountDueKobo: number;
+  creditKobo: number;
+  creditClearedKobo: number;
+};
+
+export function listReceiptTotals(sale: ReceiptBalance) {
+  return [
+    { label: "Total", amountKobo: sale.totalKobo },
+    { label: "Amount paid", amountKobo: sale.amountPaidKobo },
+    ...(sale.writtenOffKobo > 0 ? [{ label: "Written off", amountKobo: sale.writtenOffKobo }] : []),
+    { label: "Amount due", amountKobo: sale.amountDueKobo },
+    ...(sale.creditKobo > 0 ? [{ label: "Your credit", amountKobo: sale.creditKobo }] : []),
+    ...(sale.creditClearedKobo > 0 ? [{ label: "Credit settled", amountKobo: sale.creditClearedKobo }] : []),
+  ];
+}

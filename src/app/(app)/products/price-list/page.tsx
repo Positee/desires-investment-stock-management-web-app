@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { PrintButton } from "@/components/print-button";
+import { ExportMenu } from "@/components/export-menu";
 import {
   documentCellClasses,
   documentIndexHeaderClasses,
@@ -12,51 +12,22 @@ import {
 } from "@/components/print-document";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
-import { COMPANY_SLOGAN, type CompanyDetails } from "@/lib/company";
+import { COMPANY_SLOGAN } from "@/lib/company";
 import { businessToday, formatNumericDate, parseIsoDate } from "@/lib/dates";
 import { formatDocumentPrice } from "@/lib/money";
-import { ROLES } from "@/lib/permissions";
 import { formatProductCode } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
-import { supplierLogoUrl } from "@/lib/suppliers";
-import { getCompanyDetails, getDefaultSupplierId } from "../../settings/company/queries";
-import { getSupplier } from "../../suppliers/queries";
-import { getPriceList, getSupplierPriceList } from "../queries";
+import { loadPriceList } from "./load-price-list";
 
 export const metadata: Metadata = { title: "Price list" };
 
 export const instant = false;
 
-type SupplierContactDetails = { name: string; address: string | null; phone: string | null; email: string | null };
-
-function supplierLetterhead({ name, address, phone, email }: SupplierContactDetails): CompanyDetails {
-  return {
-    companyName: name,
-    address,
-    phone,
-    email,
-    tagline: null,
-    website: null,
-    registrationNumber: null,
-    vatNumber: null,
-  };
-}
-
 export default async function PriceListPage({ searchParams }: PageProps<"/products/price-list">) {
   const currentUser = await getCurrentUser();
   const { effective, list } = await searchParams;
   const effectiveDate = (typeof effective === "string" && parseIsoDate(effective)) || businessToday();
-  const defaultSupplierId = currentUser.role === ROLES.superAdmin ? await getDefaultSupplierId() : null;
-  const supplier = defaultSupplierId === null ? null : await getSupplier(defaultSupplierId);
-  const isSupplierList = Boolean(supplier) && list !== "selling";
-  const { products, company, logoUrl } =
-    supplier && isSupplierList
-      ? {
-          products: await getSupplierPriceList(supplier.id),
-          company: supplierLetterhead(supplier),
-          logoUrl: supplier.logoUpdatedAt && supplierLogoUrl(supplier.id, supplier.logoUpdatedAt),
-        }
-      : { products: await getPriceList(), company: await getCompanyDetails(), logoUrl: undefined };
+  const { supplier, isSupplierList, products, company, logoUrl } = await loadPriceList(currentUser.role, list);
   const displayedDate = formatNumericDate(effectiveDate);
   const [firstProduct] = products;
   const sharedPackageType = products.every((product) => product.packageType === firstProduct.packageType)
@@ -78,7 +49,10 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
           <ArrowLeft className="size-4" aria-hidden />
           All products
         </Link>
-        <PrintButton />
+        <ExportMenu
+          path="/api/price-list"
+          query={{ effective: effectiveDate, list: isSupplierList ? "supplier" : "selling" }}
+        />
       </div>
 
       <Form action="/products/price-list" className="flex flex-wrap items-start gap-3 print:hidden">

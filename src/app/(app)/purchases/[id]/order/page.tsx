@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { PrintButton } from "@/components/print-button";
+import { ExportMenu } from "@/components/export-menu";
 import {
   DocumentParty,
   documentCellClasses,
@@ -41,7 +41,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
           <ArrowLeft className="size-4" aria-hidden />
           Back to purchase
         </Link>
-        <PrintButton />
+        <ExportMenu path={`/api/purchases/${purchase.id}/order`} />
       </div>
 
       <PrintDocument company={company}>

@@ -3,7 +3,8 @@ import { readAuditFilters } from "@/app/(app)/audit/filters";
 import { AUDIT_EXPORT_LIMIT, getAuditActors, getAuditExport, getAuditNames } from "@/app/(app)/audit/queries";
 import { collectAuditReferences, describeAuditEntry, parseAuditEntry } from "@/lib/audit-entries";
 import { businessToday, formatBusinessDateTime } from "@/lib/dates";
-import { excelResponse } from "@/lib/excel";
+import { exportResponse } from "@/lib/export-response";
+import { readExportFormat } from "@/lib/exports";
 import { requireSuperAdmin } from "@/lib/session";
 
 const TRUNCATED_NOTICE = `Only the latest ${AUDIT_EXPORT_LIMIT.toLocaleString("en-NG")} entries are included. Filter by date to export older ones.`;
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const entries = rows.map((row) => ({ ...row, parsed: parseAuditEntry(row) }));
   const names = await getAuditNames(collectAuditReferences(entries.map((entry) => entry.parsed)));
 
-  return excelResponse(`audit-log-${businessToday()}`, {
+  return exportResponse(`audit-log-${businessToday()}`, readExportFormat(request.nextUrl.searchParams.get("format")), {
     name: "Audit log",
     columns: [
       { header: "When", width: 26 },
