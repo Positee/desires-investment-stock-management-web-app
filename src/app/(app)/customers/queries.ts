@@ -145,6 +145,9 @@ export async function getCustomerActivity(customerId: number, { from, to }: Repo
       boughtKobo: sum(sales.totalKobo).mapWith(Number),
       paidKobo: sum(sales.amountPaidKobo).mapWith(Number),
       dueKobo: sum(sales.amountDueKobo).mapWith(Number),
+      writtenOffKobo: sum(sales.writtenOffKobo).mapWith(Number),
+      creditKobo: sum(sales.creditKobo).mapWith(Number),
+      creditClearedKobo: sum(sales.creditClearedKobo).mapWith(Number),
       saleCount: count(),
     })
     .from(sales)
@@ -153,6 +156,9 @@ export async function getCustomerActivity(customerId: number, { from, to }: Repo
     boughtKobo: activity.boughtKobo ?? 0,
     paidKobo: activity.paidKobo ?? 0,
     dueKobo: activity.dueKobo ?? 0,
+    writtenOffKobo: activity.writtenOffKobo ?? 0,
+    creditKobo: activity.creditKobo ?? 0,
+    creditClearedKobo: activity.creditClearedKobo ?? 0,
     saleCount: activity.saleCount,
   };
 }

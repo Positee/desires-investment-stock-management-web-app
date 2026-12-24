@@ -8,8 +8,8 @@ vi.mock("@/db", () => ({ db: { transaction: mocks.transaction, select: () => que
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => ({ id: "user-1", role: "super_admin" }) }));
 
 import { setCustomerArchived, writeOffCustomerBalance } from "@/app/(app)/customers/actions";
-import { createPurchase, recordPurchasePayment } from "@/app/(app)/purchases/actions";
-import { recordSalePayment } from "@/app/(app)/sales/actions";
+import { clearPurchaseCredit, createPurchase, recordPurchasePayment } from "@/app/(app)/purchases/actions";
+import { clearSaleCredit, recordSalePayment } from "@/app/(app)/sales/actions";
 import { setSupplierArchived } from "@/app/(app)/suppliers/actions";
 
 const writes: { kind: "insert" | "update"; values: Record<string, unknown> }[] = [];
@@ -117,6 +117,29 @@ describe.each([
       ok: false,
       error: expect.stringContaining("A different payment"),
     });
+    expect(writes).toEqual([]);
+  });
+});
+
+describe.each([
+  { name: "sale", idField: "saleId", clearCredit: clearSaleCredit },
+  { name: "purchase", idField: "purchaseId", clearCredit: clearPurchaseCredit },
+])("clearing credit on a $name", ({ idField, clearCredit }) => {
+  it("moves the credit to settled with the reason", async () => {
+    setUpDatabase([{ creditKobo: 20_000, creditClearedKobo: 5_000 }]);
+
+    expect(await clearCredit(1, 20_000, "Refunded in cash")).toMatchObject({ ok: true });
+    const entry = writes.find(({ kind, values }) => kind === "insert" && idField in values);
+    const update = writes.find(({ kind }) => kind === "update");
+    expect(entry?.values).toMatchObject({ kind: "credit_cleared", amountKobo: 20_000, reason: "Refunded in cash" });
+    expect(update?.values).toMatchObject({ creditKobo: 0, creditClearedKobo: 25_000 });
+    expect(writes).toHaveLength(3);
+  });
+
+  it("refuses when the credit has changed", async () => {
+    setUpDatabase([{ creditKobo: 10_000, creditClearedKobo: 0 }]);
+
+    expect(await clearCredit(1, 20_000, "Refunded in cash")).toMatchObject({ ok: false });
     expect(writes).toEqual([]);
   });
 });

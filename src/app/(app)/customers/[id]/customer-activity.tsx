@@ -7,15 +7,32 @@ import { listQuickRanges, type ReportRange } from "@/lib/reports";
 type CustomerActivityProps = {
   customerId: number;
   range: ReportRange;
-  activity: { boughtKobo: number; paidKobo: number; dueKobo: number; saleCount: number };
+  activity: {
+    boughtKobo: number;
+    paidKobo: number;
+    dueKobo: number;
+    writtenOffKobo: number;
+    creditKobo: number;
+    creditClearedKobo: number;
+    saleCount: number;
+  };
 };
 
 export function CustomerActivity({ customerId, range, activity }: CustomerActivityProps) {
   const path = `/customers/${customerId}`;
+  const quickRanges = listQuickRanges();
+  const currentRange = quickRanges.find(({ from, to }) => from === range.from && to === range.to);
   const figures = [
     { label: "Total bought", value: formatKobo(activity.boughtKobo) },
     { label: "Paid on these sales", value: formatKobo(activity.paidKobo) },
     { label: "Still owed on these sales", value: formatKobo(activity.dueKobo) },
+    ...[
+      { label: "Written off", kobo: activity.writtenOffKobo },
+      { label: "In credit", kobo: activity.creditKobo },
+      { label: "Credit settled", kobo: activity.creditClearedKobo },
+    ]
+      .filter(({ kobo }) => kobo > 0)
+      .map(({ label, kobo }) => ({ label, value: formatKobo(kobo) })),
     { label: "Sales", value: activity.saleCount.toLocaleString("en-NG") },
   ];
 
@@ -34,13 +51,13 @@ export function CustomerActivity({ customerId, range, activity }: CustomerActivi
           </p>
         </div>
         <nav aria-label="Period" className="flex flex-wrap rounded-3xl border border-brand-espresso/20 p-1">
-          {listQuickRanges().map(({ label, from, to }) => (
+          {quickRanges.map(({ label, from, to }) => (
             <Link
               key={label}
               href={`${path}?${new URLSearchParams({ from, to })}`}
               replace
               scroll={false}
-              aria-current={from === range.from && to === range.to ? "page" : undefined}
+              aria-current={label === currentRange?.label ? "page" : undefined}
               className="rounded-full px-4 py-2 text-sm font-medium text-brand-espresso focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange aria-[current=page]:bg-brand-orange aria-[current=page]:text-brand-black"
             >
               {label}

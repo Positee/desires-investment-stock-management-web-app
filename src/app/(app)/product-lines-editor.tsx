@@ -84,7 +84,8 @@ export function ProductLinesEditor({
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...changes } : line)));
   }
 
-  function chooseProduct(key: string, product: ProductOption | undefined) {
+  function chooseProduct({ key, productId }: ProductLineDraft, product: ProductOption | undefined) {
+    if (product && product.id === productId) return;
     updateLine(key, {
       productId: product?.id ?? null,
       unitPrice: product?.purchasePriceKobo === undefined ? "" : formatNairaInput(product.purchasePriceKobo),
@@ -129,7 +130,7 @@ export function ProductLinesEditor({
                     description: describeProduct(option, hasUnitPrices),
                   }))}
                 selectedValue={line.productId}
-                onSelect={(productId) => chooseProduct(line.key, productsById.get(productId))}
+                onSelect={(productId) => chooseProduct(line, productsById.get(productId))}
                 createLabel="Add new product"
                 onCreate={() => setAddingProductForLine(line.key)}
                 error={serverErrors[`items.${index}.productId`]}
@@ -175,7 +176,7 @@ export function ProductLinesEditor({
                 onCancel={() => setAddingProductForLine(null)}
                 onCreated={(created) => {
                   onProductCreated(created);
-                  chooseProduct(line.key, created);
+                  chooseProduct(line, created);
                   setAddingProductForLine(null);
                 }}
               />
