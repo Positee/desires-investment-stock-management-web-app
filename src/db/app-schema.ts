@@ -159,8 +159,8 @@ export const sales = pgTable(
       sql`${table.totalKobo} = ${table.subtotalKobo} - ${table.discountKobo} + ${table.transportKobo}`,
     ),
     check(
-      "sales_transport_covers_rate",
-      sql`${table.transportRateKobo} >= 0 and ${table.transportKobo} >= ${table.transportRateKobo}`,
+      "sales_transport_matches_rate",
+      sql`${table.transportRateKobo} >= 0 and ${table.transportKobo} >= ${table.transportRateKobo} and (${table.transportRateKobo} = 0) = (${table.transportKobo} = 0)`,
     ),
     check(
       "sales_amount_paid_within_total",
@@ -291,8 +291,8 @@ export const purchases = pgTable(
     index("purchases_purchase_date_idx").on(table.purchaseDate),
     check("purchases_total_positive", sql`${table.totalKobo} > 0`),
     check(
-      "purchases_transport_covers_rate",
-      sql`${table.transportRateKobo} >= 0 and ${table.transportKobo} >= ${table.transportRateKobo}`,
+      "purchases_transport_matches_rate",
+      sql`${table.transportRateKobo} >= 0 and ${table.transportKobo} >= ${table.transportRateKobo} and (${table.transportRateKobo} = 0) = (${table.transportKobo} = 0)`,
     ),
     check("purchases_transport_below_total", sql`${table.transportKobo} < ${table.totalKobo}`),
     check(

@@ -1,5 +1,5 @@
 {
-  "id": "3205b58c-9c95-4758-8e8c-ed2f5c4f0df2",
+  "id": "32695e2e-7882-49c1-8605-9e594e0df227",
   "prevId": "112065f3-aa17-4f9d-ace5-57934dde0f98",
   "version": "7",
   "dialect": "postgresql",
@@ -1395,9 +1395,9 @@
           "name": "purchases_total_positive",
           "value": "\"purchases\".\"total_kobo\" > 0"
         },
-        "purchases_transport_covers_rate": {
-          "name": "purchases_transport_covers_rate",
-          "value": "\"purchases\".\"transport_rate_kobo\" >= 0 and \"purchases\".\"transport_kobo\" >= \"purchases\".\"transport_rate_kobo\""
+        "purchases_transport_matches_rate": {
+          "name": "purchases_transport_matches_rate",
+          "value": "\"purchases\".\"transport_rate_kobo\" >= 0 and \"purchases\".\"transport_kobo\" >= \"purchases\".\"transport_rate_kobo\" and (\"purchases\".\"transport_rate_kobo\" = 0) = (\"purchases\".\"transport_kobo\" = 0)"
         },
         "purchases_transport_below_total": {
           "name": "purchases_transport_below_total",
@@ -1748,9 +1748,9 @@
           "name": "sales_total_matches",
           "value": "\"sales\".\"total_kobo\" = \"sales\".\"subtotal_kobo\" - \"sales\".\"discount_kobo\" + \"sales\".\"transport_kobo\""
         },
-        "sales_transport_covers_rate": {
-          "name": "sales_transport_covers_rate",
-          "value": "\"sales\".\"transport_rate_kobo\" >= 0 and \"sales\".\"transport_kobo\" >= \"sales\".\"transport_rate_kobo\""
+        "sales_transport_matches_rate": {
+          "name": "sales_transport_matches_rate",
+          "value": "\"sales\".\"transport_rate_kobo\" >= 0 and \"sales\".\"transport_kobo\" >= \"sales\".\"transport_rate_kobo\" and (\"sales\".\"transport_rate_kobo\" = 0) = (\"sales\".\"transport_kobo\" = 0)"
         },
         "sales_amount_paid_within_total": {
           "name": "sales_amount_paid_within_total",

@@ -8,7 +8,7 @@ import { TextField } from "@/components/ui/text-field";
 import { withoutFieldErrors, type FieldErrors } from "@/lib/action-result";
 import { businessToday } from "@/lib/dates";
 import { formatKobo, formatNairaInput, parseNairaToKobo } from "@/lib/money";
-import { calculateTransport } from "@/lib/transport";
+import { calculatePurchaseTotals } from "@/lib/purchases";
 import { NewContactPanel } from "../new-contact-panel";
 import {
   createLineDraft,
@@ -83,14 +83,15 @@ export function NewPurchaseForm({
 
   const productOptions = withCreatedProducts(initialProducts, createdProducts);
   const productsTotalKobo = productsTotal.trim() ? parseNairaToKobo(productsTotal) : null;
-  const transportKobo = calculateTransport(
-    parseNairaToKobo(transportRate ?? "") ?? 0,
-    lines.flatMap((line) => {
+  const totals = calculatePurchaseTotals({
+    productsTotalKobo: productsTotalKobo ?? 0,
+    transportRateKobo: parseNairaToKobo(transportRate ?? "") ?? 0,
+    lines: lines.flatMap((line) => {
       const quantity = Number(line.quantity);
       return line.productId && Number.isInteger(quantity) && quantity > 0 ? [{ quantity }] : [];
     }),
-  );
-  const totalKobo = productsTotalKobo === null ? null : productsTotalKobo + transportKobo;
+  });
+  const totalKobo = productsTotalKobo === null ? null : totals.totalKobo;
   const amountPaidKobo = amountPaid.trim() ? parseNairaToKobo(amountPaid) : null;
   const amountDueKobo = Math.max((totalKobo ?? 0) - (amountPaidKobo ?? 0), 0);
 
@@ -269,7 +270,7 @@ export function NewPurchaseForm({
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-brand-brown">Transport</dt>
-                  <dd className="tabular-nums">{formatKobo(transportKobo)}</dd>
+                  <dd className="tabular-nums">{formatKobo(totals.transportKobo)}</dd>
                 </div>
               </>
             )}

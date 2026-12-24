@@ -8,8 +8,7 @@ import { isUniqueViolation } from "@/db/errors";
 import { products, purchaseItems, purchases, suppliers } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
-import { calculateTransport } from "@/lib/transport";
-import { formatPurchaseReference } from "@/lib/purchases";
+import { calculatePurchaseTotals, formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
 import { nairaAmount, pastOrTodayDate, productLines, transportRate } from "@/lib/validation";
 
@@ -74,8 +73,11 @@ export async function createPurchase(
     transportRate: transportRateKobo,
     amountPaid,
   } = parsed.data;
-  const transportKobo = calculateTransport(transportRateKobo, items);
-  const total = productsTotal + transportKobo;
+  const { transportKobo, totalKobo: total } = calculatePurchaseTotals({
+    productsTotalKobo: productsTotal,
+    transportRateKobo,
+    lines: items,
+  });
 
   if (!Number.isSafeInteger(total)) {
     return { ok: false, error: "This purchase is too large to record in one go. Split it into smaller purchases." };
