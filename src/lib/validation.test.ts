@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { optionalEmail, optionalPhone, optionalPhoneList, requiredEmail, requiredPhone } from "./validation";
+import { optionalEmail, optionalPhone, optionalPhoneList, requiredEmail, requiredPhone, transportRate } from "./validation";
 
 describe("optionalPhone", () => {
   it("treats an empty or missing phone as no phone", () => {
@@ -60,5 +60,19 @@ describe("optionalPhoneList", () => {
     expect(optionalPhoneList(120).parse("0701 393 3606, 0803 716 4233")).toBe("0701 393 3606, 0803 716 4233");
     expect(optionalPhoneList(120).parse("")).toBeNull();
     expect(optionalPhoneList(120).safeParse("0701 393 3606, 0803").success).toBe(false);
+  });
+});
+
+describe("transportRate", () => {
+  it("treats no transport charge as zero", () => {
+    expect(transportRate.parse(null)).toBe(0);
+  });
+
+  it("reads a charge in naira", () => {
+    expect(transportRate.parse("300")).toBe(30_000);
+  });
+
+  it.each(["", "0", "-5", "abc"])("refuses %j once a charge has been added", (value) => {
+    expect(transportRate.safeParse(value).success).toBe(false);
   });
 });

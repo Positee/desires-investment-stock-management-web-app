@@ -4,10 +4,13 @@ import { useEffect, useState, type Dispatch, type FormEvent, type SetStateAction
 import { LoaderCircle, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import { withoutFieldErrors, type FieldErrors } from "@/lib/action-result";
+import { splitBalance } from "@/lib/balances";
 import { businessToday } from "@/lib/dates";
-import { formatKobo, parseNairaToKobo } from "@/lib/money";
+import { formatKobo, formatNairaInput, parseNairaToKobo } from "@/lib/money";
+import { calculatePurchaseTotals } from "@/lib/purchases";
 import { NewContactPanel } from "../new-contact-panel";
 import {
   createLineDraft,
@@ -19,12 +22,14 @@ import {
 } from "../product-lines-editor";
 import type { ProductOption } from "../products/actions";
 import type { CloseGuard } from "../record-dialog";
+import { TransportChargeField } from "../transport-charge-field";
 import { createSupplier, type SupplierOption } from "../suppliers/actions";
 import { createPurchase, type CreatedPurchase } from "./actions";
 
 type NewPurchaseFormProps = {
   initialSuppliers: SupplierOption[];
   initialProducts: ProductOption[];
+  defaultSupplierId: number | null;
   onSaved: (purchase: CreatedPurchase) => void;
   onCancel: () => void;
   registerCloseGuard: (guard: CloseGuard) => void;
@@ -35,6 +40,7 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 export function NewPurchaseForm({
   initialSuppliers,
   initialProducts,
+  defaultSupplierId,
   onSaved,
   onCancel,
   registerCloseGuard,
@@ -42,11 +48,11 @@ export function NewPurchaseForm({
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [supplierOptions, setSupplierOptions] = useState(initialSuppliers);
   const [createdProducts, setCreatedProducts] = useState<ProductOption[]>([]);
-  const [supplierId, setSupplierId] = useState<number | null>(null);
+  const [supplierId, setSupplierId] = useState(defaultSupplierId);
   const [isAddingSupplier, setIsAddingSupplier] = useState(false);
   const [purchaseDate, setPurchaseDate] = useState(businessToday);
   const [lines, setLines] = useState<ProductLineDraft[]>(() => [createLineDraft(FIRST_LINE_KEY)]);
-  const [total, setTotal] = useState("");
+  const [transportRate, setTransportRate] = useState<string | null>(null);
   const [amountPaid, setAmountPaid] = useState("");
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -54,10 +60,10 @@ export function NewPurchaseForm({
   const [isAwaitingRetry, setIsAwaitingRetry] = useState(false);
 
   const isDirty =
-    supplierId !== null ||
+    supplierId !== defaultSupplierId ||
     isAddingSupplier ||
     lines.some((line) => line.productId !== null) ||
-    total.trim() !== "" ||
+    transportRate !== null ||
     amountPaid.trim() !== "";
 
   useEffect(() => {
@@ -73,23 +79,28 @@ export function NewPurchaseForm({
 
   const changeLines: Dispatch<SetStateAction<ProductLineDraft[]>> = (update) => {
     setLines(update);
-    setServerErrors(withoutLineErrors);
+    setServerErrors((current) => withoutFieldErrors(withoutLineErrors(current), "amountPaid"));
     setFormError(null);
   };
 
   const productOptions = withCreatedProducts(initialProducts, createdProducts);
-  const totalKobo = total.trim() ? parseNairaToKobo(total) : null;
+  const totals = calculatePurchaseTotals({
+    transportRateKobo: parseNairaToKobo(transportRate ?? "") ?? 0,
+    lines: lines.flatMap((line) => {
+      const quantity = Number(line.quantity);
+      return line.productId && Number.isInteger(quantity) && quantity > 0
+        ? [{ quantity, unitPriceKobo: parseNairaToKobo(line.unitPrice) ?? 0 }]
+        : [];
+    }),
+  });
+  const totalKobo = totals.productsKobo > 0 ? totals.totalKobo : null;
   const amountPaidKobo = amountPaid.trim() ? parseNairaToKobo(amountPaid) : null;
-  const amountDueKobo = Math.max((totalKobo ?? 0) - (amountPaidKobo ?? 0), 0);
+  const { amountDueKobo, creditKobo } = splitBalance(totalKobo ?? 0, totalKobo === null ? 0 : (amountPaidKobo ?? 0));
 
-  const totalError =
-    total.trim() && totalKobo === null ? "Enter an amount like 250,000.00." : serverErrors.total;
   const amountPaidError =
     amountPaid.trim() && amountPaidKobo === null
       ? "Enter an amount like 100,000.00."
-      : amountPaidKobo !== null && totalKobo !== null && amountPaidKobo > totalKobo
-        ? "Amount paid can't be more than the total."
-        : serverErrors.amountPaid;
+      : serverErrors.amountPaid;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -105,8 +116,9 @@ export function NewPurchaseForm({
         items: lines.map((line) => ({
           productId: line.productId ?? 0,
           quantity: Number(line.quantity) || 0,
+          unitPrice: line.unitPrice,
         })),
-        total,
+        transportRate,
         amountPaid,
       });
       setIsAwaitingRetry(false);
@@ -178,12 +190,13 @@ export function NewPurchaseForm({
 
         <ProductLinesEditor
           idPrefix="purchase"
-          quantityLabel="Quantity received"
+          quantityLabel="Quantity"
           lines={lines}
           setLines={changeLines}
           products={productOptions}
           onProductCreated={(created) => setCreatedProducts((current) => [...current, created])}
           serverErrors={serverErrors}
+          hasUnitPrices
           newProductNote="The quantity you record here becomes its first stock."
         />
 
@@ -194,30 +207,22 @@ export function NewPurchaseForm({
           >
             Payment
           </h3>
+          <TransportChargeField
+            id="purchase-transport"
+            rate={transportRate}
+            onChange={(rate) => {
+              setTransportRate(rate);
+              clearErrors("transportRate", "amountPaid");
+            }}
+            serverError={serverErrors.transportRate}
+          />
           <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
-              id="purchase-total"
-              label="Purchase total"
-              inputMode="decimal"
-              placeholder="0.00"
-              startAdornment="₦"
-              value={total}
-              onChange={(event) => {
-                setTotal(event.target.value);
-                clearErrors("total", "amountPaid");
-              }}
-              error={totalError}
-              hint="What the supplier charged for everything above."
-            />
-            <TextField
+            <MoneyField
               id="purchase-amount-paid"
               label="Amount paid"
-              inputMode="decimal"
-              placeholder="0.00"
-              startAdornment="₦"
               value={amountPaid}
-              onChange={(event) => {
-                setAmountPaid(event.target.value);
+              onValueChange={(value) => {
+                setAmountPaid(value);
                 clearErrors("amountPaid");
               }}
               error={amountPaidError}
@@ -226,7 +231,7 @@ export function NewPurchaseForm({
                 totalKobo > 0 && (
                   <button
                     type="button"
-                    onClick={() => setAmountPaid(total)}
+                    onClick={() => setAmountPaid(formatNairaInput(totalKobo))}
                     className="font-medium text-brand-brown underline-offset-4 hover:underline"
                   >
                     Paid in full
@@ -237,6 +242,18 @@ export function NewPurchaseForm({
           </div>
 
           <dl className="flex flex-col gap-2 rounded-3xl bg-surface-cream p-5 text-sm">
+            {transportRate !== null && (
+              <>
+                <div className="flex justify-between">
+                  <dt className="text-brand-brown">Products</dt>
+                  <dd className="tabular-nums">{formatKobo(totals.productsKobo)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-brand-brown">Transport</dt>
+                  <dd className="tabular-nums">{formatKobo(totals.transportKobo)}</dd>
+                </div>
+              </>
+            )}
             <div className="flex justify-between text-base font-medium">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatKobo(totalKobo ?? 0)}</dd>
@@ -251,6 +268,12 @@ export function NewPurchaseForm({
                 {formatKobo(amountDueKobo)}
               </dd>
             </div>
+            {creditKobo > 0 && (
+              <div className="flex justify-between font-medium text-status-warning">
+                <dt>Credit with supplier</dt>
+                <dd className="tabular-nums">{formatKobo(creditKobo)}</dd>
+              </div>
+            )}
           </dl>
         </section>
       </fieldset>

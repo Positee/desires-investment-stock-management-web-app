@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { PrintButton } from "@/components/print-button";
+import { ExportMenu } from "@/components/export-menu";
 import {
   DocumentParty,
   documentCellClasses,
@@ -12,7 +12,8 @@ import {
   DocumentTitle,
   PrintDocument,
 } from "@/components/print-document";
-import { formatKobo } from "@/lib/money";
+import { formatDocumentAmount, formatDocumentPrice, formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { formatQuantity } from "@/lib/products";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
@@ -24,12 +25,17 @@ export const metadata: Metadata = { title: "Purchase order" };
 export const instant = false;
 
 export default async function PurchaseOrderPage({ params }: PageProps<"/purchases/[id]/order">) {
-  await getCurrentUser();
+  const { role } = await getCurrentUser();
   const purchaseId = Number((await params).id);
   if (!Number.isSafeInteger(purchaseId) || purchaseId < 1) notFound();
 
-  const [purchase, company] = await Promise.all([getPurchase(purchaseId), getCompanyDetails()]);
+  const [purchase, company] = await Promise.all([
+    getPurchase(purchaseId, { includeUnitPrices: role === ROLES.superAdmin }),
+    getCompanyDetails(),
+  ]);
   if (!purchase) notFound();
+
+  const labelColumns = purchase.pricedItems ? 4 : 2;
 
   return (
     <div className="flex flex-col gap-6">
@@ -41,7 +47,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
           <ArrowLeft className="size-4" aria-hidden />
           Back to purchase
         </Link>
-        <PrintButton />
+        <ExportMenu path={`/api/purchases/${purchase.id}/order`} />
       </div>
 
       <PrintDocument company={company}>
@@ -62,7 +68,13 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
               <tr>
                 <th scope="col" className={documentIndexHeaderClasses}>S/N</th>
                 <th scope="col" className={documentCellClasses}>Product</th>
+                {purchase.pricedItems && (
+                  <th scope="col" className={documentNumberCellClasses}>Price (₦)</th>
+                )}
                 <th scope="col" className={documentNumberCellClasses}>Qty</th>
+                {purchase.pricedItems && (
+                  <th scope="col" className={documentNumberCellClasses}>Ext-Price (₦)</th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -70,11 +82,37 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
                 <tr key={item.id}>
                   <td className={documentNumberCellClasses}>{index + 1}</td>
                   <td className={documentCellClasses}>{item.productName}</td>
+                  {purchase.pricedItems && (
+                    <td className={documentNumberCellClasses}>
+                      {formatDocumentPrice(purchase.pricedItems[index].unitPriceKobo)}
+                    </td>
+                  )}
                   <td className={documentNumberCellClasses}>{formatQuantity(item.quantity, item.packageType)}</td>
+                  {purchase.pricedItems && (
+                    <td className={documentNumberCellClasses}>
+                      {formatDocumentAmount(purchase.pricedItems[index].lineTotalKobo)}
+                    </td>
+                  )}
                 </tr>
               ))}
+              {purchase.transportKobo > 0 && (
+                <>
+                  <tr>
+                    <th scope="row" colSpan={labelColumns} className={documentNumberCellClasses}>Products total</th>
+                    <td className={documentNumberCellClasses}>
+                      {formatKobo(purchase.totalKobo - purchase.transportKobo)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" colSpan={labelColumns} className={documentNumberCellClasses}>
+                      Transport charges ({formatKobo(purchase.transportRateKobo)} per item)
+                    </th>
+                    <td className={documentNumberCellClasses}>{formatKobo(purchase.transportKobo)}</td>
+                  </tr>
+                </>
+              )}
               <tr>
-                <th scope="row" colSpan={2} className={documentNumberCellClasses}>Total cost</th>
+                <th scope="row" colSpan={labelColumns} className={documentNumberCellClasses}>Total cost</th>
                 <td className={`${documentNumberCellClasses} md:text-[12pt] print:text-[12pt]`}>{formatKobo(purchase.totalKobo)}</td>
               </tr>
             </tbody>
@@ -82,6 +120,8 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
         </div>
         <p className="mt-4">Amount paid: {formatKobo(purchase.amountPaidKobo)}</p>
         <p>Amount due: {formatKobo(purchase.amountDueKobo)}</p>
+        {purchase.creditKobo > 0 && <p>Our credit with you: {formatKobo(purchase.creditKobo)}</p>}
+        {purchase.creditClearedKobo > 0 && <p>Credit settled: {formatKobo(purchase.creditClearedKobo)}</p>}
         <p className="mt-4">Recorded by {purchase.recordedBy}.</p>
       </PrintDocument>
     </div>

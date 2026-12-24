@@ -6,6 +6,7 @@ import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PhoneField } from "@/components/ui/checked-text-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { businessToday } from "@/lib/dates";
@@ -64,15 +65,12 @@ export function StaffForm({ initialValues, staffId }: StaffFormProps) {
           error={fieldErrors.name}
           maxLength={STAFF_NAME_MAX_LENGTH}
         />
-        <TextField
+        <MoneyField
           id="staff-salary"
           name="salary"
           label="Salary"
           defaultValue={initialValues.salary}
           error={fieldErrors.salary}
-          inputMode="decimal"
-          startAdornment="₦"
-          placeholder="0.00"
         />
         <PhoneField
           id="staff-phone"

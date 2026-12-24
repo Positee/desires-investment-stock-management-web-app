@@ -2,8 +2,8 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CircleCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CircleCheck, Printer } from "lucide-react";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { formatKobo } from "@/lib/money";
 
@@ -11,6 +11,8 @@ export type SavedRecord = {
   reference: string;
   totalKobo: number;
   amountDueKobo: number;
+  creditKobo: number;
+  printLinks?: { label: string; href: string }[];
 };
 
 export type CloseGuard = () => boolean;
@@ -66,7 +68,20 @@ export function RecordDialog({
                 {formatKobo(savedRecord.amountDueKobo)} on credit
               </p>
             )}
+            {savedRecord.creditKobo > 0 && (
+              <p className="mt-1 font-medium text-status-warning">Overpaid by {formatKobo(savedRecord.creditKobo)}</p>
+            )}
           </div>
+          {savedRecord.printLinks && (
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {savedRecord.printLinks.map((link) => (
+                <ButtonLink key={link.href} href={link.href} target="_blank" prefetch={false} variant="secondary">
+                  <Printer className="size-5" aria-hidden />
+                  {link.label}
+                </ButtonLink>
+              ))}
+            </div>
+          )}
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button variant="secondary" onClick={close}>
               Done

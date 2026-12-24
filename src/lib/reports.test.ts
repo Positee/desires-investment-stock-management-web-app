@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readReportRange, summariseProfit } from "./reports";
+import { formatMargin, listQuickRanges, readReportRange, summariseProfit } from "./reports";
 
 describe("readReportRange", () => {
   const today = "2026-12-23";
@@ -21,6 +21,16 @@ describe("readReportRange", () => {
   });
 });
 
+describe("listQuickRanges", () => {
+  it("runs from the start of the week, month and year to today", () => {
+    expect(listQuickRanges("2026-12-24")).toEqual([
+      { label: "This week", from: "2026-12-21", to: "2026-12-24" },
+      { label: "This month", from: "2026-12-01", to: "2026-12-24" },
+      { label: "This year", from: "2026-01-01", to: "2026-12-24" },
+    ]);
+  });
+});
+
 describe("summariseProfit", () => {
   it("takes sale discounts off the profit", () => {
     const lines = [
@@ -38,5 +48,13 @@ describe("summariseProfit", () => {
 
   it("reports a loss when discounts and cost are more than sales", () => {
     expect(summariseProfit([{ quantity: 1, salesKobo: 100, costKobo: 90 }], 20).profitKobo).toBe(-10);
+  });
+});
+
+describe("formatMargin", () => {
+  it("shows profit as a share of sales", () => {
+    expect(formatMargin(250, 1000)).toBe("25.0%");
+    expect(formatMargin(-100, 1000)).toBe("-10.0%");
+    expect(formatMargin(0, 0)).toBe("—");
   });
 });

@@ -4,6 +4,7 @@ const labelledCardCellClasses =
 export const tableWrapperClasses =
   "md:overflow-x-auto md:rounded-3xl md:border md:border-brand-espresso/10 md:bg-surface-white";
 export const tableClasses = "w-full text-left text-sm max-md:block";
+export const denseTableClasses = "md:[&_td]:px-2.5 md:[&_th]:px-2.5";
 export const tableHeadClasses = "border-b border-brand-espresso/10 max-md:hidden";
 export const tableBodyClasses =
   "md:divide-y md:divide-brand-espresso/5 max-md:flex max-md:flex-col max-md:gap-3";

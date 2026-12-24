@@ -4,14 +4,38 @@ import { db } from "@/db";
 import { customers, products, purchaseItems, purchases, saleItems, sales, suppliers } from "@/db/schema";
 import { summariseProfit, type ReportRange } from "@/lib/reports";
 
-type BalanceRow = { totalKobo: number; amountPaidKobo: number; amountDueKobo: number };
+type BalanceRow = {
+  transportKobo: number;
+  totalKobo: number;
+  amountPaidKobo: number;
+  amountDueKobo: number;
+  writtenOffKobo?: number;
+  creditKobo: number;
+  creditClearedKobo: number;
+};
+
+function itemsList(items: typeof saleItems | typeof purchaseItems) {
+  return sql<string>`string_agg(${products.name} || ' × ' || ${items.quantity}, ', ' order by ${items.id})`;
+}
 
 function summariseBalances(rows: BalanceRow[]) {
-  const summary = { totalKobo: 0, amountPaidKobo: 0, amountDueKobo: 0 };
+  const summary = {
+    transportKobo: 0,
+    totalKobo: 0,
+    amountPaidKobo: 0,
+    amountDueKobo: 0,
+    writtenOffKobo: 0,
+    creditKobo: 0,
+    creditClearedKobo: 0,
+  };
   for (const row of rows) {
+    summary.transportKobo += row.transportKobo;
     summary.totalKobo += row.totalKobo;
     summary.amountPaidKobo += row.amountPaidKobo;
     summary.amountDueKobo += row.amountDueKobo;
+    summary.writtenOffKobo += row.writtenOffKobo ?? 0;
+    summary.creditKobo += row.creditKobo;
+    summary.creditClearedKobo += row.creditClearedKobo;
   }
   return summary;
 }
@@ -22,14 +46,21 @@ export async function getSalesReport({ from, to }: ReportRange) {
       id: sales.id,
       saleDate: sales.saleDate,
       customerName: customers.name,
+      createdAt: sales.createdAt,
       itemCount: count(saleItems.id),
+      itemsList: itemsList(saleItems),
+      transportKobo: sales.transportKobo,
       totalKobo: sales.totalKobo,
       amountPaidKobo: sales.amountPaidKobo,
       amountDueKobo: sales.amountDueKobo,
+      writtenOffKobo: sales.writtenOffKobo,
+      creditKobo: sales.creditKobo,
+      creditClearedKobo: sales.creditClearedKobo,
     })
     .from(sales)
     .innerJoin(customers, eq(sales.customerId, customers.id))
-    .leftJoin(saleItems, eq(saleItems.saleId, sales.id))
+    .innerJoin(saleItems, eq(saleItems.saleId, sales.id))
+    .innerJoin(products, eq(saleItems.productId, products.id))
     .where(and(eq(sales.status, "completed"), between(sales.saleDate, from, to)))
     .groupBy(sales.id, customers.name)
     .orderBy(asc(sales.saleDate), asc(sales.id));
@@ -42,14 +73,20 @@ export async function getPurchasesReport({ from, to }: ReportRange) {
       id: purchases.id,
       purchaseDate: purchases.purchaseDate,
       supplierName: suppliers.name,
+      createdAt: purchases.createdAt,
       itemCount: count(purchaseItems.id),
+      itemsList: itemsList(purchaseItems),
+      transportKobo: purchases.transportKobo,
       totalKobo: purchases.totalKobo,
       amountPaidKobo: purchases.amountPaidKobo,
       amountDueKobo: purchases.amountDueKobo,
+      creditKobo: purchases.creditKobo,
+      creditClearedKobo: purchases.creditClearedKobo,
     })
     .from(purchases)
     .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
-    .leftJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
+    .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
+    .innerJoin(products, eq(purchaseItems.productId, products.id))
     .where(and(eq(purchases.status, "completed"), between(purchases.purchaseDate, from, to)))
     .groupBy(purchases.id, suppliers.name)
     .orderBy(asc(purchases.purchaseDate), asc(purchases.id));
@@ -84,7 +121,7 @@ export async function getStockReport() {
 
 export async function getProfitabilityReport({ from, to }: ReportRange) {
   const inRange = and(eq(sales.status, "completed"), between(sales.saleDate, from, to));
-  const [lines, [{ discountKobo }]] = await Promise.all([
+  const [lines, [{ discountKobo, transportKobo }]] = await Promise.all([
     db
       .select({
         id: products.id,
@@ -100,11 +137,17 @@ export async function getProfitabilityReport({ from, to }: ReportRange) {
       .where(inRange)
       .groupBy(products.id)
       .orderBy(asc(products.name)),
-    db.select({ discountKobo: sum(sales.discountKobo).mapWith(Number) }).from(sales).where(inRange),
+    db
+      .select({
+        discountKobo: sum(sales.discountKobo).mapWith(Number),
+        transportKobo: sum(sales.transportKobo).mapWith(Number),
+      })
+      .from(sales)
+      .where(inRange),
   ]);
 
   return {
     rows: lines.map((line) => ({ ...line, profitKobo: line.salesKobo - line.costKobo })),
-    summary: summariseProfit(lines, discountKobo ?? 0),
+    summary: { ...summariseProfit(lines, discountKobo ?? 0), transportKobo: transportKobo ?? 0 },
   };
 }

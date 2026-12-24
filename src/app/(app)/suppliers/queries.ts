@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, ilike, max, or, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, ilike, isNotNull, isNull, max, or, sum } from "drizzle-orm";
 import { db } from "@/db";
 import {
   productPictures,
@@ -7,6 +7,7 @@ import {
   purchaseItems,
   purchases,
   supplierContacts,
+  supplierLogos,
   supplierProducts,
   suppliers,
   user,
@@ -19,6 +20,7 @@ const BOUGHT_PRODUCTS_LIMIT = 50;
 
 type SuppliersPageFilters = {
   search: string;
+  isArchived: boolean;
   page: number;
 };
 
@@ -28,6 +30,7 @@ const supplierPurchases = db
     totalSuppliedKobo: sum(purchases.totalKobo).mapWith(Number).as("total_supplied_kobo"),
     amountPaidKobo: sum(purchases.amountPaidKobo).mapWith(Number).as("amount_paid_kobo"),
     outstandingKobo: sum(purchases.amountDueKobo).mapWith(Number).as("outstanding_kobo"),
+    creditKobo: sum(purchases.creditKobo).mapWith(Number).as("credit_kobo"),
     purchaseCount: count().as("purchase_count"),
     lastPurchaseDate: max(purchases.purchaseDate).as("last_purchase_date"),
   })
@@ -53,6 +56,7 @@ function withoutMissingTotals<
     totalSuppliedKobo: number | null;
     amountPaidKobo: number | null;
     outstandingKobo: number | null;
+    creditKobo: number | null;
     purchaseCount: number | null;
   },
 >(row: Row) {
@@ -61,6 +65,7 @@ function withoutMissingTotals<
     totalSuppliedKobo: row.totalSuppliedKobo ?? 0,
     amountPaidKobo: row.amountPaidKobo ?? 0,
     outstandingKobo: row.outstandingKobo ?? 0,
+    creditKobo: row.creditKobo ?? 0,
     purchaseCount: row.purchaseCount ?? 0,
   };
 }
@@ -69,6 +74,7 @@ export function getSupplierOptions() {
   return db
     .select({ id: suppliers.id, name: suppliers.name, phone: suppliers.phone })
     .from(suppliers)
+    .where(isNull(suppliers.archivedAt))
     .orderBy(asc(suppliers.name));
 }
 
@@ -99,8 +105,11 @@ function searchCondition(search: string) {
   );
 }
 
-export async function getSuppliersPage({ search, page }: SuppliersPageFilters) {
-  const where = search ? searchCondition(search) : undefined;
+export async function getSuppliersPage({ search, isArchived, page }: SuppliersPageFilters) {
+  const where = and(
+    isArchived ? isNotNull(suppliers.archivedAt) : isNull(suppliers.archivedAt),
+    search ? searchCondition(search) : undefined,
+  );
 
   const [rows, [{ totalSuppliers }]] = await Promise.all([
     db
@@ -110,15 +119,19 @@ export async function getSuppliersPage({ search, page }: SuppliersPageFilters) {
         description: suppliers.description,
         phone: suppliers.phone,
         email: suppliers.email,
+        address: suppliers.address,
+        logoUpdatedAt: supplierLogos.updatedAt,
         contactCount: contactCounts.contactCount,
         productCount: productCounts.productCount,
         totalSuppliedKobo: supplierPurchases.totalSuppliedKobo,
         amountPaidKobo: supplierPurchases.amountPaidKobo,
         outstandingKobo: supplierPurchases.outstandingKobo,
+        creditKobo: supplierPurchases.creditKobo,
         purchaseCount: supplierPurchases.purchaseCount,
         lastPurchaseDate: supplierPurchases.lastPurchaseDate,
       })
       .from(suppliers)
+      .leftJoin(supplierLogos, eq(supplierLogos.supplierId, suppliers.id))
       .leftJoin(supplierPurchases, eq(supplierPurchases.supplierId, suppliers.id))
       .leftJoin(contactCounts, eq(contactCounts.supplierId, suppliers.id))
       .leftJoin(productCounts, eq(productCounts.supplierId, suppliers.id))
@@ -149,16 +162,20 @@ export async function getSupplier(supplierId: number) {
       email: suppliers.email,
       address: suppliers.address,
       notes: suppliers.notes,
+      archivedAt: suppliers.archivedAt,
+      logoUpdatedAt: supplierLogos.updatedAt,
       createdAt: suppliers.createdAt,
       createdBy: user.name,
       totalSuppliedKobo: supplierPurchases.totalSuppliedKobo,
       amountPaidKobo: supplierPurchases.amountPaidKobo,
       outstandingKobo: supplierPurchases.outstandingKobo,
+      creditKobo: supplierPurchases.creditKobo,
       purchaseCount: supplierPurchases.purchaseCount,
       lastPurchaseDate: supplierPurchases.lastPurchaseDate,
     })
     .from(suppliers)
     .innerJoin(user, eq(suppliers.createdById, user.id))
+    .leftJoin(supplierLogos, eq(supplierLogos.supplierId, suppliers.id))
     .leftJoin(supplierPurchases, eq(supplierPurchases.supplierId, suppliers.id))
     .where(eq(suppliers.id, supplierId));
   return supplier && withoutMissingTotals(supplier);
@@ -221,6 +238,7 @@ export function getRecentSupplierPurchases(supplierId: number) {
       totalKobo: purchases.totalKobo,
       amountPaidKobo: purchases.amountPaidKobo,
       amountDueKobo: purchases.amountDueKobo,
+      creditKobo: purchases.creditKobo,
       itemCount: count(purchaseItems.id),
     })
     .from(purchases)
@@ -229,4 +247,12 @@ export function getRecentSupplierPurchases(supplierId: number) {
     .groupBy(purchases.id)
     .orderBy(desc(purchases.purchaseDate), desc(purchases.id))
     .limit(RECENT_PURCHASES_LIMIT);
+}
+
+export async function getSupplierLogo(supplierId: number) {
+  const [logo] = await db
+    .select({ data: supplierLogos.data })
+    .from(supplierLogos)
+    .where(eq(supplierLogos.supplierId, supplierId));
+  return logo?.data;
 }
