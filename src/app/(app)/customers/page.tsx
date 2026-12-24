@@ -43,14 +43,16 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
   const search = readParam(params.q);
   const typeParam = readParam(params.type);
   const customerType = CUSTOMER_TYPES.find((type) => type === typeParam) ?? null;
+  const isArchived = readParam(params.status) === "archived";
   const page = parsePageParam(params.page);
-  const isFiltered = Boolean(search || customerType);
+  const isFiltered = Boolean(search || customerType || isArchived);
 
-  const { rows, totalCustomers } = await getCustomersPage({ search, customerType, page });
+  const { rows, totalCustomers } = await getCustomersPage({ search, customerType, isArchived, page });
 
   const filterQuery = {
     ...(search && { q: search }),
     ...(customerType && { type: customerType }),
+    ...(isArchived && { status: "archived" }),
   };
 
   return (
@@ -66,7 +68,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         }
       />
 
-      <AutoSubmitForm action="/customers" className="grid gap-4 sm:grid-cols-[1fr_14rem] sm:items-start">
+      <AutoSubmitForm action="/customers" className="grid gap-4 sm:grid-cols-[1fr_12rem_12rem] sm:items-start">
         <TextField
           id="customers-search"
           name="q"
@@ -83,6 +85,10 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
               {CUSTOMER_TYPE_LABELS[type]}
             </option>
           ))}
+        </SelectField>
+        <SelectField id="customers-status" name="status" label="Show" defaultValue={isArchived ? "archived" : ""}>
+          <option value="">Active</option>
+          <option value="archived">Archived</option>
         </SelectField>
       </AutoSubmitForm>
 
@@ -136,12 +142,24 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                     <td data-label="Type" className={cellClasses}>
                       <CustomerTypeBadge customerType={customer.customerType} />
                     </td>
-                    <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>{customer.phone ?? "—"}</td>
+                    <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>
+                      <span>
+                        {customer.phone ?? "—"}
+                        {customer.additionalPhones.length > 0 && (
+                          <span className="block text-xs text-brand-brown">+{customer.additionalPhones.length} more</span>
+                        )}
+                      </span>
+                    </td>
                     <td data-label="Sales" className={numberCellClasses}>{customer.saleCount}</td>
                     <td data-label="Total bought" className={numberCellClasses}>{formatKobo(customer.totalBoughtKobo)}</td>
                     <td data-label="Owes" className={amountDueCellClasses(customer.outstandingKobo)}>
                       <span>
                         {customer.outstandingKobo > 0 ? formatKobo(customer.outstandingKobo) : "—"}
+                        {customer.creditKobo > 0 && (
+                          <span className="block text-xs font-medium text-status-warning">
+                            {formatKobo(customer.creditKobo)} credit
+                          </span>
+                        )}
                         {isOverLimit && <span className="block text-xs text-status-warning">Over credit limit</span>}
                       </span>
                     </td>

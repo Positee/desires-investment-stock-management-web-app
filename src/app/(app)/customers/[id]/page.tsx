@@ -7,7 +7,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LinkedRow } from "@/components/ui/linked-row";
 import {
   amountDueCellClasses,
-  cellClasses,
   desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
@@ -18,12 +17,16 @@ import {
   tableHeadClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
-import { formatIsoDate, toBusinessDate } from "@/lib/dates";
+import { formatBusinessDateTime, formatIsoDate, toBusinessDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { CustomerTypeBadge } from "../customer-type-badge";
-import { getCustomer, getRecentCustomerSales } from "../queries";
+import { ArchiveButton } from "../../archive-button";
+import { ReasonDialogButton } from "../../balance-dialogs";
+import { setCustomerArchived, writeOffCustomerBalance } from "../actions";
+import { getCustomer, getCustomerWriteOffs, getRecentCustomerSales } from "../queries";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -33,16 +36,18 @@ const linkClasses =
   "rounded-md text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
 
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
-  await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const customerId = Number((await params).id);
   if (!Number.isSafeInteger(customerId) || customerId < 1) notFound();
 
-  const [customer, recentSales] = await Promise.all([
+  const [customer, recentSales, writeOffs] = await Promise.all([
     getCustomer(customerId),
     getRecentCustomerSales(customerId),
+    getCustomerWriteOffs(customerId),
   ]);
   if (!customer) notFound();
 
+  const isArchived = customer.archivedAt !== null;
   const isOverLimit = customer.creditLimitKobo !== null && customer.outstandingKobo > customer.creditLimitKobo;
   const stats = [
     {
@@ -54,6 +59,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           : `${isOverLimit ? "Over" : "Within"} a ${formatKobo(customer.creditLimitKobo)} limit`,
       isWarning: isOverLimit,
     },
+    ...(customer.creditKobo > 0
+      ? [{ label: "In credit", value: formatKobo(customer.creditKobo), note: "Overpaid on their sales", isWarning: true }]
+      : []),
     { label: "Total bought", value: formatKobo(customer.totalBoughtKobo), note: "All completed sales" },
     { label: "Sales", value: customer.saleCount.toLocaleString("en-NG"), note: "Completed sales" },
     {
@@ -75,13 +83,37 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           <CustomerTypeBadge customerType={customer.customerType} />
           <h1 className="font-heading text-3xl text-brand-espresso">{customer.name}</h1>
         </div>
-        <ButtonLink href={`/customers/${customer.id}/edit`} variant="secondary">
-          <Pencil className="size-5" aria-hidden />
-          Edit
-        </ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href={`/customers/${customer.id}/edit`} variant="secondary">
+            <Pencil className="size-5" aria-hidden />
+            Edit
+          </ButtonLink>
+          {isSuperAdmin && customer.outstandingKobo > 0 && (
+            <ReasonDialogButton
+              title="Write off balance"
+              description={`Write off the ${formatKobo(customer.outstandingKobo)} ${customer.name} owes. They will owe ₦0.00, and their sales stay in the history. Only do this if the money won't be collected. If they have paid, record the payment on the sale instead.`}
+              reasonHint="For example: the business closed, or agreed with the managing director."
+              submit={writeOffCustomerBalance.bind(null, customer.id, customer.outstandingKobo)}
+            />
+          )}
+          {isSuperAdmin && (
+            <ArchiveButton
+              name={customer.name}
+              isArchived={isArchived}
+              usedIn="sales"
+              setArchived={setCustomerArchived.bind(null, customer.id)}
+            />
+          )}
+        </div>
       </header>
 
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {isArchived && (
+        <p className="rounded-2xl bg-brand-espresso/5 px-5 py-3 text-sm text-brand-espresso">
+          This customer is archived. They&apos;re hidden from new sales, but past records still show them.
+        </p>
+      )}
+
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5">
             <dt className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">{stat.label}</dt>
@@ -112,6 +144,11 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 ) : (
                   "Not given"
                 )}
+                {customer.additionalPhones.map((phone) => (
+                  <a key={phone} href={`tel:${phone}`} className={`mt-1 block ${linkClasses}`}>
+                    {phone}
+                  </a>
+                ))}
               </dd>
             </div>
             <div>
@@ -160,7 +197,6 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 <thead className={tableHeadClasses}>
                   <tr>
                     <th scope="col" className={headerCellClasses}>Sale</th>
-                    <th scope="col" className={headerCellClasses}>Date</th>
                     <th scope="col" className={`${headerCellClasses} text-right`}>Items</th>
                     <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
                     <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
@@ -174,13 +210,20 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                         <Link href={`/sales/${sale.id}`} className={rowLinkClasses}>
                           {formatSaleNumber(sale.id)}
                         </Link>
+                        <span className="block text-xs font-normal text-brand-brown">{formatIsoDate(sale.saleDate)}</span>
                       </td>
-                      <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
                       <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{sale.itemCount}</td>
                       <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
                       <td data-label="Paid" className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
                       <td data-label="Due" className={amountDueCellClasses(sale.amountDueKobo)}>
-                        {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
+                        <span>
+                          {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
+                          {sale.creditKobo > 0 && (
+                            <span className="block text-xs font-medium text-status-warning">
+                              {formatKobo(sale.creditKobo)} credit
+                            </span>
+                          )}
+                        </span>
                       </td>
                     </LinkedRow>
                   ))}
@@ -190,6 +233,33 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           )}
         </section>
       </div>
+
+      {writeOffs.length > 0 && (
+        <section aria-labelledby="customer-write-offs-heading" className="flex flex-col gap-4">
+          <h2
+            id="customer-write-offs-heading"
+            className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase"
+          >
+            Balances written off
+          </h2>
+          <ul className="flex flex-col divide-y divide-brand-espresso/5 rounded-3xl border border-brand-espresso/10 bg-surface-white px-6">
+            {writeOffs.map((writeOff) => (
+              <li key={writeOff.id} className="flex flex-wrap items-baseline justify-between gap-2 py-4">
+                <div>
+                  <Link href={`/sales/${writeOff.saleId}`} className={`font-medium ${linkClasses}`}>
+                    {formatSaleNumber(writeOff.saleId)}
+                  </Link>
+                  <p>{writeOff.reason}</p>
+                  <p className="text-sm text-brand-brown">
+                    {formatBusinessDateTime(writeOff.createdAt)} by {writeOff.recordedBy}
+                  </p>
+                </div>
+                <p className="font-medium tabular-nums">{formatKobo(writeOff.amountKobo)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

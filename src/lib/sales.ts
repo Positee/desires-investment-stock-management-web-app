@@ -1,3 +1,4 @@
+import { splitBalance } from "./balances";
 import { calculateTransport } from "./transport";
 
 type SaleLine = {
@@ -34,7 +35,7 @@ export function calculateSaleTotals({
     discountKobo,
     transportKobo,
     totalKobo,
-    amountDueKobo: totalKobo - amountPaidKobo,
+    ...splitBalance(totalKobo, amountPaidKobo),
   };
 }
 

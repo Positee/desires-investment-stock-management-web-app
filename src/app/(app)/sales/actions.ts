@@ -1,17 +1,27 @@
 "use server";
 
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { customers, products, saleItems, sales } from "@/db/schema";
+import { customers, products, saleBalanceEntries, saleItems, sales } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
+import { splitBalance } from "@/lib/balances";
 import { formatKobo, parsePercentToBasisPoints } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { calculateSaleTotals, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
-import { nairaAmount, pastOrTodayDate, productLines, transportRate } from "@/lib/validation";
+import {
+  balanceReason,
+  nairaAmount,
+  pastOrTodayDate,
+  paymentInput,
+  productLines,
+  transportRate,
+  type PaymentInput,
+} from "@/lib/validation";
 
 const saleInput = z.object({
   idempotencyKey: z.uuid(),
@@ -41,11 +51,25 @@ class SaleRejectedError extends Error {
   }
 }
 
-export type CreatedSale = { saleId: number; saleNumber: string; totalKobo: number; amountDueKobo: number };
+export type CreatedSale = {
+  saleId: number;
+  saleNumber: string;
+  totalKobo: number;
+  amountDueKobo: number;
+  creditKobo: number;
+};
+
+const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change what is owed on a sale.";
+const MISSING_SALE_ERROR = "This sale no longer exists, or it was voided.";
 
 async function findSaleByIdempotencyKey(idempotencyKey: string) {
   const [existing] = await db
-    .select({ saleId: sales.id, totalKobo: sales.totalKobo, amountDueKobo: sales.amountDueKobo })
+    .select({
+      saleId: sales.id,
+      totalKobo: sales.totalKobo,
+      amountDueKobo: sales.amountDueKobo,
+      creditKobo: sales.creditKobo,
+    })
     .from(sales)
     .where(eq(sales.idempotencyKey, idempotencyKey));
   return existing && { ...existing, saleNumber: formatSaleNumber(existing.saleId) };
@@ -77,11 +101,17 @@ export async function createSale(
   try {
     const createdSale = await db.transaction(async (tx) => {
       const [customer] = await tx
-        .select({ id: customers.id })
+        .select({ name: customers.name, archivedAt: customers.archivedAt })
         .from(customers)
-        .where(eq(customers.id, customerId));
+        .where(eq(customers.id, customerId))
+        .for("share");
       if (!customer) {
         throw new SaleRejectedError("That customer no longer exists.", { customerId: "Choose a customer." });
+      }
+      if (customer.archivedAt) {
+        throw new SaleRejectedError(`${customer.name} has been archived. Restore them before recording a sale.`, {
+          customerId: "Choose another customer.",
+        });
       }
 
       const productIds = items.map((item) => item.productId);
@@ -145,12 +175,6 @@ export async function createSale(
         );
       }
 
-      if (amountPaid > totals.totalKobo) {
-        throw new SaleRejectedError("The amount paid is more than the sale total.", {
-          amountPaid: "Amount paid can't be more than the total.",
-        });
-      }
-
       const [sale] = await tx
         .insert(sales)
         .values({
@@ -164,6 +188,7 @@ export async function createSale(
           totalKobo: totals.totalKobo,
           amountPaidKobo: amountPaid,
           amountDueKobo: totals.amountDueKobo,
+          creditKobo: totals.creditKobo,
           idempotencyKey,
           createdById: currentUser.id,
         })
@@ -214,6 +239,7 @@ export async function createSale(
         saleNumber: formatSaleNumber(sale.id),
         totalKobo: totals.totalKobo,
         amountDueKobo: totals.amountDueKobo,
+        creditKobo: totals.creditKobo,
       };
     });
 
@@ -230,4 +256,131 @@ export async function createSale(
     }
     throw error;
   }
+}
+
+export async function recordSalePayment(saleId: number, input: PaymentInput): Promise<ActionResult<null>> {
+  const currentUser = await getCurrentUser();
+  if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
+  if (!Number.isSafeInteger(saleId) || saleId < 1) return { ok: false, error: MISSING_SALE_ERROR };
+  const parsed = paymentInput.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Check the amount.", fieldErrors: toFieldErrors(parsed.error) };
+  }
+  const { idempotencyKey, amount } = parsed.data;
+
+  try {
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          totalKobo: sales.totalKobo,
+          amountPaidKobo: sales.amountPaidKobo,
+          amountDueKobo: sales.amountDueKobo,
+          writtenOffKobo: sales.writtenOffKobo,
+          creditKobo: sales.creditKobo,
+        })
+        .from(sales)
+        .where(and(eq(sales.id, saleId), eq(sales.status, "completed")))
+        .for("update");
+      if (!current) throw new SaleRejectedError(MISSING_SALE_ERROR);
+
+      const [recorded] = await tx
+        .select({ saleId: saleBalanceEntries.saleId, amountKobo: saleBalanceEntries.amountKobo })
+        .from(saleBalanceEntries)
+        .where(eq(saleBalanceEntries.idempotencyKey, idempotencyKey));
+      if (recorded) {
+        if (recorded.saleId === saleId && recorded.amountKobo === amount) return;
+        throw new SaleRejectedError("A different payment was already recorded from this form. Close it and start again.");
+      }
+
+      if (current.amountDueKobo === 0) {
+        throw new SaleRejectedError("Nothing is owed on this sale any more. Refresh the page to see its latest balance.");
+      }
+
+      const amountPaidKobo = current.amountPaidKobo + amount;
+      if (!Number.isSafeInteger(amountPaidKobo)) {
+        throw new SaleRejectedError("Check the amount.", { amount: "This amount is too large." });
+      }
+      const balance = splitBalance(current.totalKobo, amountPaidKobo + current.writtenOffKobo);
+
+      await tx.insert(saleBalanceEntries).values({
+        saleId,
+        kind: "payment",
+        amountKobo: amount,
+        idempotencyKey,
+        createdById: currentUser.id,
+      });
+      await tx.update(sales).set({ amountPaidKobo, ...balance }).where(eq(sales.id, saleId));
+      await recordAudit(tx, {
+        actorId: currentUser.id,
+        action: AUDIT_ACTIONS.salePaymentRecorded,
+        entityType: "sale",
+        entityId: saleId,
+        changes: {
+          amountKobo: amount,
+          amountPaidKobo: { from: current.amountPaidKobo, to: amountPaidKobo },
+          amountDueKobo: { from: current.amountDueKobo, to: balance.amountDueKobo },
+          creditKobo: { from: current.creditKobo, to: balance.creditKobo },
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof SaleRejectedError) {
+      return { ok: false, error: error.message, fieldErrors: error.fieldErrors };
+    }
+    throw error;
+  }
+
+  refresh();
+  return { ok: true, data: null };
+}
+
+export async function clearSaleCredit(
+  saleId: number,
+  expectedCreditKobo: number,
+  reason: string,
+): Promise<ActionResult<null>> {
+  const currentUser = await getCurrentUser();
+  if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
+  if (!Number.isSafeInteger(saleId) || saleId < 1) return { ok: false, error: MISSING_SALE_ERROR };
+  const parsedReason = balanceReason.safeParse(reason);
+  if (!parsedReason.success) return { ok: false, error: parsedReason.error.issues[0].message };
+
+  try {
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ creditKobo: sales.creditKobo, creditClearedKobo: sales.creditClearedKobo })
+        .from(sales)
+        .where(and(eq(sales.id, saleId), eq(sales.status, "completed")))
+        .for("update");
+      if (!current) throw new SaleRejectedError(MISSING_SALE_ERROR);
+      if (current.creditKobo === 0 || current.creditKobo !== expectedCreditKobo) {
+        throw new SaleRejectedError("The credit on this sale has changed. Refresh the page and check it again.");
+      }
+
+      await tx.insert(saleBalanceEntries).values({
+        saleId,
+        kind: "credit_cleared",
+        amountKobo: current.creditKobo,
+        reason: parsedReason.data,
+        createdById: currentUser.id,
+      });
+      await tx
+        .update(sales)
+        .set({ creditKobo: 0, creditClearedKobo: current.creditClearedKobo + current.creditKobo })
+        .where(eq(sales.id, saleId));
+      await recordAudit(tx, {
+        actorId: currentUser.id,
+        action: AUDIT_ACTIONS.saleCreditCleared,
+        entityType: "sale",
+        entityId: saleId,
+        changes: { amountKobo: current.creditKobo, reason: parsedReason.data },
+      });
+    });
+  } catch (error) {
+    if (error instanceof SaleRejectedError) return { ok: false, error: error.message };
+    throw error;
+  }
+
+  refresh();
+  return { ok: true, data: null };
 }

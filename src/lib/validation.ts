@@ -1,9 +1,24 @@
 import { z } from "zod";
+import { BALANCE_REASON_MAX_LENGTH } from "./balances";
 import { businessToday } from "./dates";
 import { findEmailProblem } from "./email";
 import { parseNairaToKobo } from "./money";
 import { findPhoneListProblem, parsePhone } from "./phone";
 import { TRANSPORT_RATE_PROBLEM } from "./transport";
+
+export const paymentInput = z.object({
+  idempotencyKey: z.uuid(),
+  amount: z.string().transform((value, context) => {
+    const kobo = parseNairaToKobo(value);
+    if (!kobo) {
+      context.addIssue({ code: "custom", message: "Enter an amount more than ₦0, like 25,000.00." });
+      return z.NEVER;
+    }
+    return kobo;
+  }),
+});
+
+export type PaymentInput = z.input<typeof paymentInput>;
 
 const MAX_LINE_QUANTITY = 1_000_000;
 
@@ -51,6 +66,12 @@ export const optionalPhoneList = (maxLength: number) =>
     const error = value && findPhoneListProblem(value);
     if (error) context.addIssue({ code: "custom", message: error });
   });
+
+export const balanceReason = z
+  .string()
+  .trim()
+  .min(1, "Enter a reason.")
+  .max(BALANCE_REASON_MAX_LENGTH, `Keep the reason under ${BALANCE_REASON_MAX_LENGTH} characters.`);
 
 export const nairaAmount = (message: string) =>
   z.string().transform((value, context) => {

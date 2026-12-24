@@ -15,12 +15,16 @@ import {
   tableFootClasses,
   tableFootRowClasses,
 } from "@/components/ui/table-styles";
+import { ROLES } from "@/lib/permissions";
 import { formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
 import { formatProductCode, formatQuantity } from "@/lib/products";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
-import { getPurchase } from "../queries";
+import { RecordPaymentButton, ReasonDialogButton } from "../../balance-dialogs";
+import { BalanceHistory } from "../../balance-history";
+import { clearPurchaseCredit, recordPurchasePayment } from "../actions";
+import { getPurchase, getPurchaseBalanceEntries } from "../queries";
 
 export const metadata: Metadata = { title: "Purchase" };
 
@@ -30,18 +34,22 @@ const linkClasses =
   "rounded-md text-brand-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
 
 export default async function PurchasePage({ params }: PageProps<"/purchases/[id]">) {
-  await getCurrentUser();
+  const currentUser = await getCurrentUser();
   const purchaseId = Number((await params).id);
   if (!Number.isSafeInteger(purchaseId) || purchaseId < 1) notFound();
 
-  const purchase = await getPurchase(purchaseId);
+  const [purchase, balanceEntries] = await Promise.all([getPurchase(purchaseId), getPurchaseBalanceEntries(purchaseId)]);
   if (!purchase) notFound();
 
   const stats = [
     { label: "Total cost", value: formatKobo(purchase.totalKobo) },
     { label: "Paid", value: formatKobo(purchase.amountPaidKobo) },
     { label: "Due", value: formatKobo(purchase.amountDueKobo), isOutstanding: purchase.amountDueKobo > 0 },
+    ...(purchase.creditKobo > 0
+      ? [{ label: "Credit with supplier", value: formatKobo(purchase.creditKobo), isOutstanding: true }]
+      : []),
   ];
+  const canChangeBalance = currentUser.role === ROLES.superAdmin && purchase.status === "completed";
 
   return (
     <div className="flex flex-col gap-8">
@@ -65,13 +73,30 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
             </Link>
           </p>
         </div>
-        <ButtonLink href={`/purchases/${purchase.id}/order`} variant="secondary">
-          <Printer className="size-5" aria-hidden />
-          Purchase order
-        </ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          {canChangeBalance && purchase.amountDueKobo > 0 && (
+            <RecordPaymentButton
+              amountDueKobo={purchase.amountDueKobo}
+              creditLabel="Credit with supplier"
+              recordPayment={recordPurchasePayment.bind(null, purchase.id)}
+            />
+          )}
+          {canChangeBalance && purchase.creditKobo > 0 && (
+            <ReasonDialogButton
+              title="Clear credit"
+              description={`Clear the ${formatKobo(purchase.creditKobo)} held by ${purchase.supplierName}. Do this once the money has been returned to you or used. The purchase stays in the history.`}
+              reasonHint="For example: refunded by transfer, or used on another purchase."
+              submit={clearPurchaseCredit.bind(null, purchase.id, purchase.creditKobo)}
+            />
+          )}
+          <ButtonLink href={`/purchases/${purchase.id}/order`} variant="secondary">
+            <Printer className="size-5" aria-hidden />
+            Purchase order
+          </ButtonLink>
+        </div>
       </header>
 
-      <dl className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5">
             <dt className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">{stat.label}</dt>
@@ -172,6 +197,12 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
           </div>
         </section>
       </div>
+
+      <BalanceHistory
+        entries={balanceEntries}
+        amountPaidKobo={purchase.amountPaidKobo}
+        firstPaymentLabel="Paid when the purchase was recorded"
+      />
     </div>
   );
 }

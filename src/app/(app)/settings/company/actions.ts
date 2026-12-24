@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { companySettings } from "@/db/schema";
+import { companySettings, suppliers } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { COMPANY_SETTINGS_ID, DEFAULT_COMPANY_DETAILS } from "@/lib/company";
@@ -23,12 +23,16 @@ const companyInput = z.object({
   vatNumber: optionalText(40, "VAT number"),
 });
 
+const defaultSupplierInput = z.number().int().positive().nullable();
+
+const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change the settings.";
+
 export type CompanyInput = z.input<typeof companyInput>;
 
 export async function saveCompanySettings(input: CompanyInput): Promise<ActionResult<null>> {
   const currentUser = await getCurrentUser();
   if (currentUser.role !== ROLES.superAdmin) {
-    return { ok: false, error: "Only a super admin can change the settings." };
+    return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
   }
 
   const parsed = companyInput.safeParse(input);
@@ -63,6 +67,53 @@ export async function saveCompanySettings(input: CompanyInput): Promise<ActionRe
       changes,
     });
   });
+
+  refresh();
+  return { ok: true, data: null };
+}
+
+export async function saveDefaultSupplier(supplierId: number | null): Promise<ActionResult<null>> {
+  const currentUser = await getCurrentUser();
+  if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
+  const parsed = defaultSupplierInput.safeParse(supplierId);
+  if (!parsed.success) return { ok: false, error: "Choose a supplier from the list." };
+  const next = parsed.data;
+
+  const isAvailable = await db.transaction(async (tx) => {
+    if (next !== null) {
+      const [supplier] = await tx
+        .select({ archivedAt: suppliers.archivedAt })
+        .from(suppliers)
+        .where(eq(suppliers.id, next))
+        .for("share");
+      if (!supplier || supplier.archivedAt) return false;
+    }
+
+    await tx
+      .insert(companySettings)
+      .values({ id: COMPANY_SETTINGS_ID, ...DEFAULT_COMPANY_DETAILS })
+      .onConflictDoNothing();
+    const [current] = await tx
+      .select({ defaultSupplierId: companySettings.defaultSupplierId })
+      .from(companySettings)
+      .where(eq(companySettings.id, COMPANY_SETTINGS_ID))
+      .for("update");
+    if (current.defaultSupplierId === next) return true;
+
+    await tx
+      .update(companySettings)
+      .set({ defaultSupplierId: next })
+      .where(eq(companySettings.id, COMPANY_SETTINGS_ID));
+    await recordAudit(tx, {
+      actorId: currentUser.id,
+      action: AUDIT_ACTIONS.companyUpdated,
+      entityType: "company",
+      entityId: COMPANY_SETTINGS_ID,
+      changes: { defaultSupplierId: { from: current.defaultSupplierId, to: next } },
+    });
+    return true;
+  });
+  if (!isAvailable) return { ok: false, error: "That supplier has been archived or no longer exists." };
 
   refresh();
   return { ok: true, data: null };

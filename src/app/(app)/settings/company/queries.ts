@@ -20,3 +20,11 @@ export async function getCompanyDetails(): Promise<CompanyDetails> {
     .where(eq(companySettings.id, COMPANY_SETTINGS_ID));
   return saved ?? DEFAULT_COMPANY_DETAILS;
 }
+
+export async function getDefaultSupplierId() {
+  const [saved] = await db
+    .select({ defaultSupplierId: companySettings.defaultSupplierId })
+    .from(companySettings)
+    .where(eq(companySettings.id, COMPANY_SETTINGS_ID));
+  return saved?.defaultSupplierId ?? null;
+}

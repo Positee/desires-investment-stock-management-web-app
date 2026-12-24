@@ -5,7 +5,7 @@ import {
   getSalesReport,
   getStockReport,
 } from "@/app/(app)/reports/queries";
-import { businessToday } from "@/lib/dates";
+import { businessToday, formatBusinessDateTime } from "@/lib/dates";
 import { excelResponse, type ExcelColumn } from "@/lib/excel";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { readReportRange, REPORT_KINDS, type ReportRange } from "@/lib/reports";
@@ -19,19 +19,46 @@ async function salesSheet(range: ReportRange) {
   const { rows, summary } = await getSalesReport(range);
   return {
     name: "Sales",
-    columns: [text("Sale"), text("Date"), text("Customer", 32), text("Products"), money("Transport"), money("Total"), money("Paid"), money("Due")],
+    columns: [
+      text("Sale"),
+      text("Date"),
+      text("Recorded", 24),
+      text("Customer", 32),
+      text("Items", 48),
+      money("Transport"),
+      money("Total"),
+      money("Paid"),
+      money("Due"),
+      money("Credit"),
+      money("Written off"),
+    ],
     rows: [
       ...rows.map((row) => [
         formatSaleNumber(row.id),
         row.saleDate,
+        formatBusinessDateTime(row.createdAt),
         row.customerName,
-        row.itemCount,
+        row.itemsList,
         row.transportKobo,
         row.totalKobo,
         row.amountPaidKobo,
         row.amountDueKobo,
+        row.creditKobo,
+        row.writtenOffKobo,
       ]),
-      ["Totals", "", "", "", summary.transportKobo, summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
+      [
+        "Totals",
+        "",
+        "",
+        "",
+        "",
+        summary.transportKobo,
+        summary.totalKobo,
+        summary.amountPaidKobo,
+        summary.amountDueKobo,
+        summary.creditKobo,
+        summary.writtenOffKobo,
+      ],
     ],
   };
 }
@@ -40,19 +67,43 @@ async function purchasesSheet(range: ReportRange) {
   const { rows, summary } = await getPurchasesReport(range);
   return {
     name: "Purchases",
-    columns: [text("Purchase"), text("Date"), text("Supplier", 32), text("Products"), money("Transport"), money("Total"), money("Paid"), money("Due")],
+    columns: [
+      text("Purchase"),
+      text("Date"),
+      text("Recorded", 24),
+      text("Supplier", 32),
+      text("Items", 48),
+      money("Transport"),
+      money("Total"),
+      money("Paid"),
+      money("Due"),
+      money("Credit"),
+    ],
     rows: [
       ...rows.map((row) => [
         formatPurchaseReference(row.id),
         row.purchaseDate,
+        formatBusinessDateTime(row.createdAt),
         row.supplierName,
-        row.itemCount,
+        row.itemsList,
         row.transportKobo,
         row.totalKobo,
         row.amountPaidKobo,
         row.amountDueKobo,
+        row.creditKobo,
       ]),
-      ["Totals", "", "", "", summary.transportKobo, summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
+      [
+        "Totals",
+        "",
+        "",
+        "",
+        "",
+        summary.transportKobo,
+        summary.totalKobo,
+        summary.amountPaidKobo,
+        summary.amountDueKobo,
+        summary.creditKobo,
+      ],
     ],
   };
 }

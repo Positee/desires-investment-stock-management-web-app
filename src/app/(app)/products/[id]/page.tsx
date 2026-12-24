@@ -14,7 +14,8 @@ import {
   productPictureUrl,
 } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
-import { ArchiveProductButton } from "../archive-product-button";
+import { ArchiveButton } from "../../archive-button";
+import { setProductArchived } from "../actions";
 import { getProduct } from "../queries";
 import { StockStatusBadge } from "../stock-status-badge";
 
@@ -68,7 +69,12 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
                 Edit
               </ButtonLink>
             )}
-            <ArchiveProductButton productId={product.id} productName={product.name} isArchived={isArchived} />
+            <ArchiveButton
+              name={product.name}
+              isArchived={isArchived}
+              usedIn="sales and purchases"
+              setArchived={setProductArchived.bind(null, product.id)}
+            />
           </div>
         )}
       </header>

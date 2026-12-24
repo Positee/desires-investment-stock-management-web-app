@@ -10,7 +10,7 @@ import {
   tableHeadClasses,
   tableRowClasses,
 } from "@/components/ui/table-styles";
-import { formatIsoDate } from "@/lib/dates";
+import { formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
 import { readReportRange } from "@/lib/reports";
 import { formatSaleNumber } from "@/lib/sales";
@@ -41,6 +41,8 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
         { label: "Total", value: formatKobo(summary.totalKobo) },
         { label: "Paid", value: formatKobo(summary.amountPaidKobo) },
         { label: "Due", value: formatKobo(summary.amountDueKobo) },
+        ...(summary.creditKobo > 0 ? [{ label: "Credit", value: formatKobo(summary.creditKobo) }] : []),
+        ...(summary.writtenOffKobo > 0 ? [{ label: "Written off", value: formatKobo(summary.writtenOffKobo) }] : []),
       ]}
     >
       <thead className={tableHeadClasses}>
@@ -48,7 +50,7 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
           <th scope="col" className={headerCellClasses}>Sale</th>
           <th scope="col" className={headerCellClasses}>Date</th>
           <th scope="col" className={headerCellClasses}>Customer</th>
-          <th scope="col" className={`${headerCellClasses} text-right`}>Products</th>
+          <th scope="col" className={headerCellClasses}>Items</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Transport</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
@@ -63,13 +65,28 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
                 {formatSaleNumber(row.id)}
               </Link>
             </td>
-            <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(row.saleDate)}</td>
+            <td data-label="Date" className={cellClasses}>
+              <span className="max-md:text-right">
+                {formatIsoDate(row.saleDate)}
+                <span className="block text-xs text-brand-brown md:max-w-28">Recorded {formatBusinessDateTime(row.createdAt)}</span>
+              </span>
+            </td>
             <td data-label="Customer" className={cellClasses}>{row.customerName}</td>
-            <td data-label="Products" className={numberCellClasses}>{row.itemCount}</td>
+            <td data-label="Items" className={`${cellClasses} md:min-w-36 max-md:text-right`}>{row.itemsList}</td>
             <td data-label="Transport" className={numberCellClasses}>{formatKobo(row.transportKobo)}</td>
             <td data-label="Total" className={numberCellClasses}>{formatKobo(row.totalKobo)}</td>
             <td data-label="Paid" className={numberCellClasses}>{formatKobo(row.amountPaidKobo)}</td>
-            <td data-label="Due" className={numberCellClasses}>{formatKobo(row.amountDueKobo)}</td>
+            <td data-label="Due" className={numberCellClasses}>
+              <span>
+                {formatKobo(row.amountDueKobo)}
+                {row.creditKobo > 0 && (
+                  <span className="block text-xs text-status-warning">{formatKobo(row.creditKobo)} credit</span>
+                )}
+                {row.writtenOffKobo > 0 && (
+                  <span className="block text-xs text-brand-brown">{formatKobo(row.writtenOffKobo)} written off</span>
+                )}
+              </span>
+            </td>
           </tr>
         ))}
       </tbody>

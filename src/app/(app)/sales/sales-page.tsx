@@ -107,7 +107,14 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
                   <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
                   <td data-label="Paid" className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
                   <td data-label="Due" className={amountDueCellClasses(sale.amountDueKobo)}>
-                    {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
+                    <span>
+                      {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
+                      {sale.creditKobo > 0 && (
+                        <span className="block text-xs font-medium text-status-warning">
+                          {formatKobo(sale.creditKobo)} credit
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className={desktopOnlyCellClasses}>{sale.recordedBy}</td>
                 </LinkedRow>

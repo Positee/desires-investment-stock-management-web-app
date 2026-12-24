@@ -23,6 +23,7 @@ import { formatKobo } from "@/lib/money";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
 import { getProductOptions } from "../products/queries";
+import { getDefaultSupplierId } from "../settings/company/queries";
 import { getSupplierOptions } from "../suppliers/queries";
 import { NewPurchaseDialog } from "./new-purchase-dialog";
 import { getPurchasesPage, PURCHASES_PAGE_SIZE } from "./queries";
@@ -35,10 +36,11 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
   await getCurrentUser();
   const page = parsePageParam((await searchParams).page);
 
-  const [{ rows, totalPurchases }, suppliers, products] = await Promise.all([
+  const [{ rows, totalPurchases }, suppliers, products, defaultSupplierId] = await Promise.all([
     getPurchasesPage(page),
     getSupplierOptions(),
     getProductOptions(),
+    getDefaultSupplierId(),
   ]);
 
   return (
@@ -101,7 +103,14 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                   <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(purchase.totalKobo)}</td>
                   <td data-label="Paid" className={numberCellClasses}>{formatKobo(purchase.amountPaidKobo)}</td>
                   <td data-label="Due" className={amountDueCellClasses(purchase.amountDueKobo)}>
-                    {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
+                    <span>
+                      {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
+                      {purchase.creditKobo > 0 && (
+                        <span className="block text-xs font-medium text-status-warning">
+                          {formatKobo(purchase.creditKobo)} credit
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className={desktopOnlyCellClasses}>{purchase.recordedBy}</td>
                 </LinkedRow>
@@ -118,7 +127,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
         pageCount={Math.ceil(totalPurchases / PURCHASES_PAGE_SIZE)}
       />
 
-      <NewPurchaseDialog suppliers={suppliers} products={products} />
+      <NewPurchaseDialog suppliers={suppliers} products={products} defaultSupplierId={defaultSupplierId} />
     </div>
   );
 }

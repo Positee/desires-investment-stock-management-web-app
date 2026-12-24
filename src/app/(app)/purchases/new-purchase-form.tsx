@@ -4,8 +4,10 @@ import { useEffect, useState, type Dispatch, type FormEvent, type SetStateAction
 import { LoaderCircle, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import { withoutFieldErrors, type FieldErrors } from "@/lib/action-result";
+import { splitBalance } from "@/lib/balances";
 import { businessToday } from "@/lib/dates";
 import { formatKobo, formatNairaInput, parseNairaToKobo } from "@/lib/money";
 import { calculatePurchaseTotals } from "@/lib/purchases";
@@ -27,6 +29,7 @@ import { createPurchase, type CreatedPurchase } from "./actions";
 type NewPurchaseFormProps = {
   initialSuppliers: SupplierOption[];
   initialProducts: ProductOption[];
+  defaultSupplierId: number | null;
   onSaved: (purchase: CreatedPurchase) => void;
   onCancel: () => void;
   registerCloseGuard: (guard: CloseGuard) => void;
@@ -37,6 +40,7 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 export function NewPurchaseForm({
   initialSuppliers,
   initialProducts,
+  defaultSupplierId,
   onSaved,
   onCancel,
   registerCloseGuard,
@@ -44,7 +48,7 @@ export function NewPurchaseForm({
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [supplierOptions, setSupplierOptions] = useState(initialSuppliers);
   const [createdProducts, setCreatedProducts] = useState<ProductOption[]>([]);
-  const [supplierId, setSupplierId] = useState<number | null>(null);
+  const [supplierId, setSupplierId] = useState(defaultSupplierId);
   const [isAddingSupplier, setIsAddingSupplier] = useState(false);
   const [purchaseDate, setPurchaseDate] = useState(businessToday);
   const [lines, setLines] = useState<ProductLineDraft[]>(() => [createLineDraft(FIRST_LINE_KEY)]);
@@ -57,7 +61,7 @@ export function NewPurchaseForm({
   const [isAwaitingRetry, setIsAwaitingRetry] = useState(false);
 
   const isDirty =
-    supplierId !== null ||
+    supplierId !== defaultSupplierId ||
     isAddingSupplier ||
     lines.some((line) => line.productId !== null) ||
     productsTotal.trim() !== "" ||
@@ -93,7 +97,7 @@ export function NewPurchaseForm({
   });
   const totalKobo = productsTotalKobo === null ? null : totals.totalKobo;
   const amountPaidKobo = amountPaid.trim() ? parseNairaToKobo(amountPaid) : null;
-  const amountDueKobo = Math.max((totalKobo ?? 0) - (amountPaidKobo ?? 0), 0);
+  const { amountDueKobo, creditKobo } = splitBalance(totalKobo ?? 0, totalKobo === null ? 0 : (amountPaidKobo ?? 0));
 
   const productsTotalError =
     productsTotal.trim() && productsTotalKobo === null
@@ -102,9 +106,7 @@ export function NewPurchaseForm({
   const amountPaidError =
     amountPaid.trim() && amountPaidKobo === null
       ? "Enter an amount like 100,000.00."
-      : amountPaidKobo !== null && totalKobo !== null && amountPaidKobo > totalKobo
-        ? "Amount paid can't be more than the total."
-        : serverErrors.amountPaid;
+      : serverErrors.amountPaid;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -220,29 +222,23 @@ export function NewPurchaseForm({
             serverError={serverErrors.transportRate}
           />
           <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
+            <MoneyField
               id="purchase-total"
               label="Products total"
-              inputMode="decimal"
-              placeholder="0.00"
-              startAdornment="₦"
               value={productsTotal}
-              onChange={(event) => {
-                setProductsTotal(event.target.value);
+              onValueChange={(value) => {
+                setProductsTotal(value);
                 clearErrors("productsTotal", "amountPaid");
               }}
               error={productsTotalError}
               hint="What the supplier charged for the products above, without transport."
             />
-            <TextField
+            <MoneyField
               id="purchase-amount-paid"
               label="Amount paid"
-              inputMode="decimal"
-              placeholder="0.00"
-              startAdornment="₦"
               value={amountPaid}
-              onChange={(event) => {
-                setAmountPaid(event.target.value);
+              onValueChange={(value) => {
+                setAmountPaid(value);
                 clearErrors("amountPaid");
               }}
               error={amountPaidError}
@@ -288,6 +284,12 @@ export function NewPurchaseForm({
                 {formatKobo(amountDueKobo)}
               </dd>
             </div>
+            {creditKobo > 0 && (
+              <div className="flex justify-between font-medium text-status-warning">
+                <dt>Overpaid, held by the supplier</dt>
+                <dd className="tabular-nums">{formatKobo(creditKobo)}</dd>
+              </div>
+            )}
           </dl>
         </section>
       </fieldset>

@@ -15,12 +15,16 @@ import {
   tableFootClasses,
   tableFootRowClasses,
 } from "@/components/ui/table-styles";
+import { ROLES } from "@/lib/permissions";
 import { formatBusinessDateTime, formatIsoDate } from "@/lib/dates";
 import { formatBasisPoints, formatKobo } from "@/lib/money";
 import { formatProductCode, formatQuantity } from "@/lib/products";
 import { formatReceiptNumber, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
-import { getSale } from "../queries";
+import { RecordPaymentButton, ReasonDialogButton } from "../../balance-dialogs";
+import { BalanceHistory } from "../../balance-history";
+import { clearSaleCredit, recordSalePayment } from "../actions";
+import { getSale, getSaleBalanceEntries } from "../queries";
 
 export const metadata: Metadata = { title: "Sale" };
 
@@ -31,18 +35,23 @@ const linkClasses =
 const totalsLabelClasses = "px-4 py-2 text-right text-brand-brown max-md:text-left";
 
 export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
-  await getCurrentUser();
+  const currentUser = await getCurrentUser();
   const saleId = Number((await params).id);
   if (!Number.isSafeInteger(saleId) || saleId < 1) notFound();
 
-  const sale = await getSale(saleId);
+  const [sale, balanceEntries] = await Promise.all([getSale(saleId), getSaleBalanceEntries(saleId)]);
   if (!sale) notFound();
 
   const stats = [
     { label: "Total", value: formatKobo(sale.totalKobo) },
     { label: "Paid", value: formatKobo(sale.amountPaidKobo) },
     { label: "Due", value: formatKobo(sale.amountDueKobo), isOutstanding: sale.amountDueKobo > 0 },
+    ...(sale.creditKobo > 0
+      ? [{ label: "Credit owed to customer", value: formatKobo(sale.creditKobo), isOutstanding: true }]
+      : []),
+    ...(sale.writtenOffKobo > 0 ? [{ label: "Written off", value: formatKobo(sale.writtenOffKobo) }] : []),
   ];
+  const canChangeBalance = currentUser.role === ROLES.superAdmin && sale.status === "completed";
 
   return (
     <div className="flex flex-col gap-8">
@@ -66,13 +75,30 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
             </Link>
           </p>
         </div>
-        <ButtonLink href={`/sales/${sale.id}/receipt`} variant="secondary">
-          <Printer className="size-5" aria-hidden />
-          Receipt
-        </ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          {canChangeBalance && sale.amountDueKobo > 0 && (
+            <RecordPaymentButton
+              amountDueKobo={sale.amountDueKobo}
+              creditLabel="Credit owed to customer"
+              recordPayment={recordSalePayment.bind(null, sale.id)}
+            />
+          )}
+          {canChangeBalance && sale.creditKobo > 0 && (
+            <ReasonDialogButton
+              title="Clear credit"
+              description={`Clear the ${formatKobo(sale.creditKobo)} owed to ${sale.customerName}. Do this once the money has been returned or used. The sale stays in the history.`}
+              reasonHint="For example: refunded in cash, or used on another sale."
+              submit={clearSaleCredit.bind(null, sale.id, sale.creditKobo)}
+            />
+          )}
+          <ButtonLink href={`/sales/${sale.id}/receipt`} variant="secondary">
+            <Printer className="size-5" aria-hidden />
+            Receipt
+          </ButtonLink>
+        </div>
       </header>
 
-      <dl className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5">
             <dt className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">{stat.label}</dt>
@@ -182,6 +208,12 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
           </div>
         </section>
       </div>
+
+      <BalanceHistory
+        entries={balanceEntries}
+        amountPaidKobo={sale.amountPaidKobo}
+        firstPaymentLabel="Paid when the sale was recorded"
+      />
     </div>
   );
 }

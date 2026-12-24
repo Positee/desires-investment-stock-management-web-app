@@ -28,6 +28,7 @@ export default async function EditCustomerPage({ params }: PageProps<"/customers
         initialValues={{
           name: customer.name,
           phone: customer.phone ?? "",
+          additionalPhones: customer.additionalPhones.map((phone) => ({ key: phone, phone })),
           email: customer.email ?? "",
           customerType: customer.customerType,
           address: customer.address ?? "",

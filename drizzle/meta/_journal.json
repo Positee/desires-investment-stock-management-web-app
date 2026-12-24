@@ -85,6 +85,13 @@
       "when": 1798104390357,
       "tag": "0011_transport_charges",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798106000928,
+      "tag": "0012_balances_archive_and_supplier_defaults",
+      "breakpoints": true
     }
   ]
 }

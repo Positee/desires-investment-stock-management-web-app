@@ -1,18 +1,38 @@
 import "server-only";
-import { and, asc, between, count, eq, isNull, sql, sum } from "drizzle-orm";
+import { and, asc, between, eq, isNull, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, products, purchaseItems, purchases, saleItems, sales, suppliers } from "@/db/schema";
 import { summariseProfit, type ReportRange } from "@/lib/reports";
 
-type BalanceRow = { transportKobo: number; totalKobo: number; amountPaidKobo: number; amountDueKobo: number };
+type BalanceRow = {
+  transportKobo: number;
+  totalKobo: number;
+  amountPaidKobo: number;
+  amountDueKobo: number;
+  writtenOffKobo?: number;
+  creditKobo: number;
+};
+
+function itemsList(items: typeof saleItems | typeof purchaseItems) {
+  return sql<string>`string_agg(${products.name} || ' × ' || ${items.quantity}, ', ' order by ${items.id})`;
+}
 
 function summariseBalances(rows: BalanceRow[]) {
-  const summary = { transportKobo: 0, totalKobo: 0, amountPaidKobo: 0, amountDueKobo: 0 };
+  const summary = {
+    transportKobo: 0,
+    totalKobo: 0,
+    amountPaidKobo: 0,
+    amountDueKobo: 0,
+    writtenOffKobo: 0,
+    creditKobo: 0,
+  };
   for (const row of rows) {
     summary.transportKobo += row.transportKobo;
     summary.totalKobo += row.totalKobo;
     summary.amountPaidKobo += row.amountPaidKobo;
     summary.amountDueKobo += row.amountDueKobo;
+    summary.writtenOffKobo += row.writtenOffKobo ?? 0;
+    summary.creditKobo += row.creditKobo;
   }
   return summary;
 }
@@ -23,15 +43,19 @@ export async function getSalesReport({ from, to }: ReportRange) {
       id: sales.id,
       saleDate: sales.saleDate,
       customerName: customers.name,
-      itemCount: count(saleItems.id),
+      createdAt: sales.createdAt,
+      itemsList: itemsList(saleItems),
       transportKobo: sales.transportKobo,
       totalKobo: sales.totalKobo,
       amountPaidKobo: sales.amountPaidKobo,
       amountDueKobo: sales.amountDueKobo,
+      writtenOffKobo: sales.writtenOffKobo,
+      creditKobo: sales.creditKobo,
     })
     .from(sales)
     .innerJoin(customers, eq(sales.customerId, customers.id))
-    .leftJoin(saleItems, eq(saleItems.saleId, sales.id))
+    .innerJoin(saleItems, eq(saleItems.saleId, sales.id))
+    .innerJoin(products, eq(saleItems.productId, products.id))
     .where(and(eq(sales.status, "completed"), between(sales.saleDate, from, to)))
     .groupBy(sales.id, customers.name)
     .orderBy(asc(sales.saleDate), asc(sales.id));
@@ -44,15 +68,18 @@ export async function getPurchasesReport({ from, to }: ReportRange) {
       id: purchases.id,
       purchaseDate: purchases.purchaseDate,
       supplierName: suppliers.name,
-      itemCount: count(purchaseItems.id),
+      createdAt: purchases.createdAt,
+      itemsList: itemsList(purchaseItems),
       transportKobo: purchases.transportKobo,
       totalKobo: purchases.totalKobo,
       amountPaidKobo: purchases.amountPaidKobo,
       amountDueKobo: purchases.amountDueKobo,
+      creditKobo: purchases.creditKobo,
     })
     .from(purchases)
     .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
-    .leftJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
+    .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
+    .innerJoin(products, eq(purchaseItems.productId, products.id))
     .where(and(eq(purchases.status, "completed"), between(purchases.purchaseDate, from, to)))
     .groupBy(purchases.id, suppliers.name)
     .orderBy(asc(purchases.purchaseDate), asc(purchases.id));

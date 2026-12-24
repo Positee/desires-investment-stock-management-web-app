@@ -1,12 +1,24 @@
 "use server";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sum } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { products, supplierContacts, supplierProducts, suppliers } from "@/db/schema";
+import {
+  companySettings,
+  products,
+  purchases,
+  supplierContacts,
+  supplierLogos,
+  supplierProducts,
+  suppliers,
+} from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { contactInput, type ContactInput, type ContactOption } from "@/lib/contacts";
+import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
+import { PICTURE_ERROR, readPicture } from "@/lib/pictures";
 import { getCurrentUser } from "@/lib/session";
 import {
   CONTACT_NAME_MAX_LENGTH,
@@ -49,6 +61,7 @@ const supplierInput = z.object({
     .array(z.number().int().positive())
     .max(MAX_SUPPLIER_PRODUCTS, `A supplier can offer up to ${MAX_SUPPLIER_PRODUCTS} products.`)
     .refine((ids) => new Set(ids).size === ids.length, "Each product can only be listed once."),
+  logo: z.union([z.instanceof(Blob), z.enum(["keep", "remove"])]).default("keep"),
 });
 
 export type SupplierInput = z.input<typeof supplierInput>;
@@ -57,6 +70,7 @@ type SupplierValues = z.output<typeof supplierInput>;
 export type SupplierOption = ContactOption;
 
 const MISSING_SUPPLIER_ERROR = "This supplier no longer exists.";
+const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can archive or restore a supplier.";
 const MISSING_PRODUCT_ERROR = "One of the products no longer exists. Refresh the page and try again.";
 
 class SupplierRejectedError extends Error {
@@ -68,13 +82,19 @@ class SupplierRejectedError extends Error {
   }
 }
 
-function parseSupplier(input: SupplierInput) {
-  const parsed = supplierInput.safeParse(input);
-  if (parsed.success) return { ok: true as const, data: parsed.data };
-  return {
+async function parseSupplier(input: SupplierInput) {
+  const rejected = (fieldErrors: Record<string, string>) => ({
     ok: false as const,
-    result: { ok: false as const, error: "Check the supplier details.", fieldErrors: toFieldErrors(parsed.error) },
-  };
+    result: { ok: false as const, error: "Check the supplier details.", fieldErrors },
+  });
+
+  const parsed = supplierInput.safeParse(input);
+  if (!parsed.success) return rejected(toFieldErrors(parsed.error));
+
+  const { logo, ...data } = parsed.data;
+  const logoData = logo instanceof Blob ? await readPicture(logo) : null;
+  if (logo instanceof Blob && !logoData) return rejected({ logo: PICTURE_ERROR });
+  return { ok: true as const, data, logoData, removeLogo: logo === "remove" };
 }
 
 async function assertProductsExist(tx: Transaction, productIds: number[]) {
@@ -133,7 +153,7 @@ export async function createSupplier(input: ContactInput): Promise<ActionResult<
 
 export async function createSupplierProfile(input: SupplierInput): Promise<ActionResult<{ id: number }>> {
   const currentUser = await getCurrentUser();
-  const parsed = parseSupplier(input);
+  const parsed = await parseSupplier(input);
   if (!parsed.ok) return parsed.result;
 
   const { contacts, productIds, ...details } = parsed.data;
@@ -147,13 +167,16 @@ export async function createSupplierProfile(input: SupplierInput): Promise<Actio
         .values({ ...details, createdById: currentUser.id })
         .returning({ id: suppliers.id });
       await insertContactsAndProducts(tx, created.id, contacts, productIds);
+      if (parsed.logoData) {
+        await tx.insert(supplierLogos).values({ supplierId: created.id, data: parsed.logoData });
+      }
 
       await recordAudit(tx, {
         actorId: currentUser.id,
         action: AUDIT_ACTIONS.supplierCreated,
         entityType: "supplier",
         entityId: created.id,
-        changes: parsed.data,
+        changes: { ...parsed.data, hasLogo: Boolean(parsed.logoData) },
       });
 
       return created.id;
@@ -172,7 +195,7 @@ export async function updateSupplier(
   const currentUser = await getCurrentUser();
   if (!Number.isSafeInteger(supplierId) || supplierId < 1) return { ok: false, error: MISSING_SUPPLIER_ERROR };
 
-  const parsed = parseSupplier(input);
+  const parsed = await parseSupplier(input);
   if (!parsed.ok) return parsed.result;
 
   const { contacts, productIds, ...details } = parsed.data;
@@ -207,7 +230,7 @@ export async function updateSupplier(
       ]);
       const currentProductIds = currentProducts.map((row) => row.productId);
 
-      const changes: Record<string, { from: unknown; to: unknown }> = Object.fromEntries(
+      const changes: Record<string, unknown> = Object.fromEntries(
         (Object.keys(details) as (keyof typeof details)[])
           .filter((field) => details[field] !== current[field])
           .map((field) => [field, { from: current[field], to: details[field] }]),
@@ -219,6 +242,23 @@ export async function updateSupplier(
       const removedProductIds = currentProductIds.filter((productId) => !productIds.includes(productId));
       if (addedProductIds.length > 0 || removedProductIds.length > 0) {
         changes.productIds = { from: currentProductIds, to: productIds };
+      }
+      if (parsed.logoData) {
+        await tx
+          .insert(supplierLogos)
+          .values({ supplierId, data: parsed.logoData })
+          .onConflictDoUpdate({
+            target: supplierLogos.supplierId,
+            set: { data: parsed.logoData, updatedAt: new Date() },
+          });
+        changes.logo = "replaced";
+      }
+      if (parsed.removeLogo) {
+        const removed = await tx
+          .delete(supplierLogos)
+          .where(eq(supplierLogos.supplierId, supplierId))
+          .returning({ id: supplierLogos.id });
+        if (removed.length > 0) changes.logo = "removed";
       }
       if (Object.keys(changes).length === 0) return;
 
@@ -249,4 +289,66 @@ export async function updateSupplier(
   }
 
   return { ok: true, data: { id: supplierId } };
+}
+
+export async function setSupplierArchived(supplierId: number, archive: boolean): Promise<ActionResult<null>> {
+  const currentUser = await getCurrentUser();
+  if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
+  if (!Number.isSafeInteger(supplierId) || supplierId < 1) return { ok: false, error: MISSING_SUPPLIER_ERROR };
+
+  try {
+    await db.transaction(async (tx) => {
+      const [supplier] = await tx
+        .select({ archivedAt: suppliers.archivedAt })
+        .from(suppliers)
+        .where(eq(suppliers.id, supplierId))
+        .for("update");
+      if (!supplier) throw new SupplierRejectedError(MISSING_SUPPLIER_ERROR);
+      if ((supplier.archivedAt !== null) === archive) return;
+
+      if (archive) {
+        const [balance] = await tx
+          .select({
+            amountDueKobo: sum(purchases.amountDueKobo).mapWith(Number),
+            creditKobo: sum(purchases.creditKobo).mapWith(Number),
+          })
+          .from(purchases)
+          .where(and(eq(purchases.supplierId, supplierId), eq(purchases.status, "completed")));
+        if (balance.amountDueKobo) {
+          throw new SupplierRejectedError(
+            `You still owe this supplier ${formatKobo(balance.amountDueKobo)}. Record the payment first.`,
+          );
+        }
+        if (balance.creditKobo) {
+          throw new SupplierRejectedError(
+            `This supplier still holds ${formatKobo(balance.creditKobo)} of your money in credit. Clear it on the purchase first.`,
+          );
+        }
+        const [defaultUse] = await tx
+          .select({ id: companySettings.id })
+          .from(companySettings)
+          .where(eq(companySettings.defaultSupplierId, supplierId));
+        if (defaultUse) {
+          throw new SupplierRejectedError("This is the default supplier. Choose another one in Settings first.");
+        }
+      }
+
+      await tx
+        .update(suppliers)
+        .set({ archivedAt: archive ? new Date() : null })
+        .where(eq(suppliers.id, supplierId));
+      await recordAudit(tx, {
+        actorId: currentUser.id,
+        action: archive ? AUDIT_ACTIONS.supplierArchived : AUDIT_ACTIONS.supplierRestored,
+        entityType: "supplier",
+        entityId: supplierId,
+        changes: { archived: { from: !archive, to: archive } },
+      });
+    });
+  } catch (error) {
+    return rejectionResult(error);
+  }
+
+  refresh();
+  return { ok: true, data: null };
 }

@@ -19,6 +19,7 @@ describe("calculateSaleTotals", () => {
       transportKobo: 0,
       totalKobo: 9_050_000,
       amountDueKobo: 0,
+      creditKobo: 0,
     });
   });
 
@@ -36,7 +37,19 @@ describe("calculateSaleTotals", () => {
       transportKobo: 0,
       totalKobo: 2_925_000,
       amountDueKobo: 925_000,
+      creditKobo: 0,
     });
+  });
+
+  it("keeps what is paid over the total as credit", () => {
+    expect(
+      calculateSaleTotals({
+        lines: [{ unitPriceKobo: 1_000_000, quantity: 1 }],
+        discountBasisPoints: 0,
+        transportRateKobo: 0,
+        amountPaidKobo: 1_200_000,
+      }),
+    ).toMatchObject({ amountDueKobo: 0, creditKobo: 200_000 });
   });
 
   it("rounds a half-kobo discount up", () => {
@@ -79,6 +92,7 @@ describe("transport on a sale", () => {
       transportKobo: 150_000,
       totalKobo: 3_750_000,
       amountDueKobo: 2_750_000,
+      creditKobo: 0,
     });
   });
 });

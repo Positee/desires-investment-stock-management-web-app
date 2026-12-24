@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { products, purchaseItems, purchases, suppliers, user } from "@/db/schema";
+import { products, purchaseBalanceEntries, purchaseItems, purchases, suppliers, user } from "@/db/schema";
 
 export const PURCHASES_PAGE_SIZE = 20;
 
@@ -16,6 +16,7 @@ export async function getPurchasesPage(page: number) {
         totalKobo: purchases.totalKobo,
         amountPaidKobo: purchases.amountPaidKobo,
         amountDueKobo: purchases.amountDueKobo,
+        creditKobo: purchases.creditKobo,
         recordedBy: user.name,
         itemCount: count(purchaseItems.id),
       })
@@ -48,6 +49,7 @@ export async function getPurchase(purchaseId: number) {
         totalKobo: purchases.totalKobo,
         amountPaidKobo: purchases.amountPaidKobo,
         amountDueKobo: purchases.amountDueKobo,
+        creditKobo: purchases.creditKobo,
         status: purchases.status,
         recordedBy: user.name,
         createdAt: purchases.createdAt,
@@ -71,4 +73,20 @@ export async function getPurchase(purchaseId: number) {
   ]);
 
   return purchase ? { ...purchase, items } : null;
+}
+
+export function getPurchaseBalanceEntries(purchaseId: number) {
+  return db
+    .select({
+      id: purchaseBalanceEntries.id,
+      kind: purchaseBalanceEntries.kind,
+      amountKobo: purchaseBalanceEntries.amountKobo,
+      reason: purchaseBalanceEntries.reason,
+      createdAt: purchaseBalanceEntries.createdAt,
+      recordedBy: user.name,
+    })
+    .from(purchaseBalanceEntries)
+    .innerJoin(user, eq(purchaseBalanceEntries.createdById, user.id))
+    .where(eq(purchaseBalanceEntries.purchaseId, purchaseId))
+    .orderBy(asc(purchaseBalanceEntries.id));
 }

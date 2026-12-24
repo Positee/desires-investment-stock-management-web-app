@@ -1,7 +1,16 @@
 import "server-only";
-import { and, asc, count, eq, ilike, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, productPictures, products, purchaseItems, saleItems, user } from "@/db/schema";
+import {
+  categories,
+  productPictures,
+  products,
+  purchaseItems,
+  purchases,
+  saleItems,
+  supplierProducts,
+  user,
+} from "@/db/schema";
 import { parseProductCode, type ProductStatus } from "@/lib/products";
 
 export const PRODUCTS_PAGE_SIZE = 20;
@@ -57,11 +66,34 @@ export function getPriceList() {
       name: products.name,
       feedCode: products.feedCode,
       packageType: products.packageType,
-      salesPriceKobo: products.salesPriceKobo,
+      priceKobo: products.salesPriceKobo,
     })
     .from(products)
     .where(isNull(products.archivedAt))
     .orderBy(asc(products.name));
+}
+
+export function getSupplierPriceList(supplierId: number) {
+  const offered = db
+    .select({ productId: supplierProducts.productId })
+    .from(supplierProducts)
+    .where(eq(supplierProducts.supplierId, supplierId));
+  const bought = db
+    .select({ productId: purchaseItems.productId })
+    .from(purchaseItems)
+    .innerJoin(purchases, eq(purchaseItems.purchaseId, purchases.id))
+    .where(and(eq(purchases.supplierId, supplierId), eq(purchases.status, "completed")));
+  return db
+    .select({
+      id: products.id,
+      name: products.name,
+      feedCode: products.feedCode,
+      packageType: products.packageType,
+      priceKobo: products.purchasePriceKobo,
+    })
+    .from(products)
+    .where(and(isNull(products.archivedAt), or(inArray(products.id, offered), inArray(products.id, bought))))
+    .orderBy(asc(products.feedCode), asc(products.name));
 }
 
 export function getCategoryOptions() {

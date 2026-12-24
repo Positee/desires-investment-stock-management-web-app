@@ -19,6 +19,7 @@ import {
   tableHeadClasses,
   tableWrapperClasses,
 } from "@/components/ui/table-styles";
+import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
@@ -38,9 +39,10 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
   const params = await searchParams;
 
   const search = readParam(params.q);
+  const isArchived = readParam(params.status) === "archived";
   const page = parsePageParam(params.page);
 
-  const { rows, totalSuppliers } = await getSuppliersPage({ search, page });
+  const { rows, totalSuppliers } = await getSuppliersPage({ search, isArchived, page });
 
   return (
     <div className="flex flex-col gap-8">
@@ -55,7 +57,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
         }
       />
 
-      <AutoSubmitForm action="/suppliers" className="grid max-w-xl gap-4">
+      <AutoSubmitForm action="/suppliers" className="grid gap-4 sm:grid-cols-[1fr_14rem] sm:items-start">
         <TextField
           id="suppliers-search"
           name="q"
@@ -65,6 +67,10 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
           enterKeyHint="search"
           defaultValue={search}
         />
+        <SelectField id="suppliers-status" name="status" label="Show" defaultValue={isArchived ? "archived" : ""}>
+          <option value="">Active</option>
+          <option value="archived">Archived</option>
+        </SelectField>
       </AutoSubmitForm>
 
       {rows.length === 0 && totalSuppliers > 0 ? (
@@ -74,7 +80,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
           description="This page number is past the end of the list."
           action={<ButtonLink href="/suppliers" variant="secondary">Go to page 1</ButtonLink>}
         />
-      ) : rows.length === 0 && search ? (
+      ) : rows.length === 0 && (search || isArchived) ? (
         <EmptyState
           icon={SearchX}
           title="No matching suppliers"
@@ -120,7 +126,14 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                     {formatKobo(supplier.totalSuppliedKobo)}
                   </td>
                   <td data-label="You owe" className={amountDueCellClasses(supplier.outstandingKobo)}>
-                    {supplier.outstandingKobo > 0 ? formatKobo(supplier.outstandingKobo) : "—"}
+                    <span>
+                      {supplier.outstandingKobo > 0 ? formatKobo(supplier.outstandingKobo) : "—"}
+                      {supplier.creditKobo > 0 && (
+                        <span className="block text-xs font-medium text-status-warning">
+                          {formatKobo(supplier.creditKobo)} credit
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td data-label="Last purchase" className={`${cellClasses} whitespace-nowrap`}>
                     {supplier.lastPurchaseDate ? formatIsoDate(supplier.lastPurchaseDate) : "Never"}
@@ -137,7 +150,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
         basePath="/suppliers"
         page={page}
         pageCount={Math.ceil(totalSuppliers / SUPPLIERS_PAGE_SIZE)}
-        query={search ? { q: search } : {}}
+        query={{ ...(search && { q: search }), ...(isArchived && { status: "archived" }) }}
       />
     </div>
   );

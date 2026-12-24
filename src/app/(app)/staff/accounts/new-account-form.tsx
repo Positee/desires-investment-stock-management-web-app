@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { formatStaffCode, STAFF_ADDRESS_MAX_LENGTH, STAFF_NAME_MAX_LENGTH } from "@/lib/staff";
@@ -136,14 +137,10 @@ export function NewAccountForm({ staffWithoutAccounts }: NewAccountFormProps) {
               error={fieldErrors.address}
               className="sm:col-span-2"
             />
-            <TextField
+            <MoneyField
               id="account-salary"
               name="salary"
               label="Salary"
-              inputMode="decimal"
-              startAdornment="₦"
-              placeholder="0.00"
-              autoComplete="off"
               error={fieldErrors.salary}
               className="sm:col-span-2"
             />

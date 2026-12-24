@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { TextField } from "@/components/ui/text-field";
+import { MoneyField } from "@/components/ui/money-field";
 import { parseNairaToKobo } from "@/lib/money";
 import { TRANSPORT_RATE_PROBLEM } from "@/lib/transport";
 
@@ -25,15 +25,12 @@ export function TransportChargeField({ id, rate, onChange, serverError }: Transp
 
   return (
     <div className="flex flex-col gap-3 sm:max-w-sm">
-      <TextField
+      <MoneyField
         id={id}
         label="Transport charge per item"
-        inputMode="decimal"
-        placeholder="0.00"
-        startAdornment="₦"
         autoFocus
         value={rate}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(value) => onChange(value)}
         error={rate.trim() && !parseNairaToKobo(rate) ? TRANSPORT_RATE_PROBLEM : serverError}
       />
       <button type="button" onClick={() => onChange(null)} className={linkButtonClasses}>

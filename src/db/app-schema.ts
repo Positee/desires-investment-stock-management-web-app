@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { BALANCE_ENTRY_KINDS } from "../lib/balances";
 import { COMPANY_SETTINGS_ID } from "../lib/company";
 import { CUSTOMER_TYPES, DEFAULT_CUSTOMER_TYPE } from "../lib/customers";
 import { MAX_PICTURE_BYTES, PACKAGE_TYPES } from "../lib/products";
@@ -37,6 +38,7 @@ export const packageTypeEnum = pgEnum("package_type", PACKAGE_TYPES);
 export const customerTypeEnum = pgEnum("customer_type", CUSTOMER_TYPES);
 export const saleStatusEnum = pgEnum("sale_status", ["completed", "voided"]);
 export const purchaseStatusEnum = pgEnum("purchase_status", ["completed", "voided"]);
+export const balanceEntryKindEnum = pgEnum("balance_entry_kind", BALANCE_ENTRY_KINDS);
 
 export const customers = pgTable(
   "customers",
@@ -44,11 +46,13 @@ export const customers = pgTable(
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     name: text("name").notNull(),
     phone: text("phone"),
+    additionalPhones: text("additional_phones").array().notNull().default(sql`'{}'::text[]`),
     email: text("email"),
     customerType: customerTypeEnum("customer_type").notNull().default(DEFAULT_CUSTOMER_TYPE),
     address: text("address"),
     creditLimitKobo: bigint("credit_limit_kobo", { mode: "number" }),
     notes: text("notes"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id),
@@ -135,6 +139,9 @@ export const sales = pgTable(
     totalKobo: kobo("total_kobo"),
     amountPaidKobo: kobo("amount_paid_kobo"),
     amountDueKobo: kobo("amount_due_kobo"),
+    writtenOffKobo: kobo("written_off_kobo").default(0),
+    creditKobo: kobo("credit_kobo").default(0),
+    creditClearedKobo: kobo("credit_cleared_kobo").default(0),
     status: saleStatusEnum("status").notNull().default("completed"),
     idempotencyKey: uuid("idempotency_key").notNull().unique(),
     createdById: text("created_by_id")
@@ -163,12 +170,16 @@ export const sales = pgTable(
       sql`${table.transportRateKobo} >= 0 and ${table.transportKobo} >= ${table.transportRateKobo} and (${table.transportRateKobo} = 0) = (${table.transportKobo} = 0)`,
     ),
     check(
-      "sales_amount_paid_within_total",
-      sql`${table.amountPaidKobo} >= 0 and ${table.amountPaidKobo} <= ${table.totalKobo}`,
+      "sales_balance_matches",
+      sql`${table.amountDueKobo} - ${table.creditKobo} - ${table.creditClearedKobo} = ${table.totalKobo} - ${table.amountPaidKobo} - ${table.writtenOffKobo}`,
     ),
     check(
-      "sales_amount_due_matches",
-      sql`${table.amountDueKobo} = ${table.totalKobo} - ${table.amountPaidKobo}`,
+      "sales_balance_non_negative",
+      sql`${table.amountPaidKobo} >= 0 and ${table.amountDueKobo} >= 0 and ${table.writtenOffKobo} >= 0 and ${table.creditKobo} >= 0 and ${table.creditClearedKobo} >= 0`,
+    ),
+    check(
+      "sales_due_or_credit",
+      sql`${table.amountDueKobo} = 0 or ${table.creditKobo} + ${table.creditClearedKobo} = 0`,
     ),
   ],
 );
@@ -196,6 +207,33 @@ export const saleItems = pgTable(
       "sale_items_line_total_matches",
       sql`${table.lineTotalKobo} = ${table.quantity} * ${table.unitPriceKobo}`,
     ),
+  ],
+);
+
+export const saleBalanceEntries = pgTable(
+  "sale_balance_entries",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    saleId: integer("sale_id")
+      .notNull()
+      .references(() => sales.id),
+    kind: balanceEntryKindEnum("kind").notNull(),
+    amountKobo: kobo("amount_kobo"),
+    reason: text("reason"),
+    idempotencyKey: uuid("idempotency_key").unique(),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    index("sale_balance_entries_sale_id_idx").on(table.saleId),
+    check("sale_balance_entries_amount_positive", sql`${table.amountKobo} > 0`),
+    check(
+      "sale_balance_entries_payment_has_key",
+      sql`(${table.kind} = 'payment') = (${table.idempotencyKey} is not null)`,
+    ),
+    check("sale_balance_entries_reason_given", sql`(${table.kind} = 'payment') = (${table.reason} is null)`),
   ],
 );
 
@@ -227,11 +265,31 @@ export const suppliers = pgTable("suppliers", {
   email: text("email"),
   address: text("address"),
   notes: text("notes"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdById: text("created_by_id")
     .notNull()
     .references(() => user.id),
   ...timestamps,
 });
+
+export const supplierLogos = pgTable(
+  "supplier_logos",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .unique()
+      .references(() => suppliers.id),
+    data: bytea("data").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "supplier_logos_data_size",
+      sql`octet_length(${table.data}) between 1 and ${sql.raw(String(MAX_PICTURE_BYTES))}`,
+    ),
+  ],
+);
 
 export const supplierContacts = pgTable(
   "supplier_contacts",
@@ -279,6 +337,8 @@ export const purchases = pgTable(
     totalKobo: kobo("total_kobo"),
     amountPaidKobo: kobo("amount_paid_kobo"),
     amountDueKobo: kobo("amount_due_kobo"),
+    creditKobo: kobo("credit_kobo").default(0),
+    creditClearedKobo: kobo("credit_cleared_kobo").default(0),
     status: purchaseStatusEnum("status").notNull().default("completed"),
     idempotencyKey: uuid("idempotency_key").notNull().unique(),
     createdById: text("created_by_id")
@@ -296,12 +356,16 @@ export const purchases = pgTable(
     ),
     check("purchases_transport_below_total", sql`${table.transportKobo} < ${table.totalKobo}`),
     check(
-      "purchases_amount_paid_within_total",
-      sql`${table.amountPaidKobo} >= 0 and ${table.amountPaidKobo} <= ${table.totalKobo}`,
+      "purchases_balance_matches",
+      sql`${table.amountDueKobo} - ${table.creditKobo} - ${table.creditClearedKobo} = ${table.totalKobo} - ${table.amountPaidKobo}`,
     ),
     check(
-      "purchases_amount_due_matches",
-      sql`${table.amountDueKobo} = ${table.totalKobo} - ${table.amountPaidKobo}`,
+      "purchases_balance_non_negative",
+      sql`${table.amountPaidKobo} >= 0 and ${table.amountDueKobo} >= 0 and ${table.creditKobo} >= 0 and ${table.creditClearedKobo} >= 0`,
+    ),
+    check(
+      "purchases_due_or_credit",
+      sql`${table.amountDueKobo} = 0 or ${table.creditKobo} + ${table.creditClearedKobo} = 0`,
     ),
   ],
 );
@@ -322,6 +386,34 @@ export const purchaseItems = pgTable(
     unique("purchase_items_purchase_id_product_id_unique").on(table.purchaseId, table.productId),
     index("purchase_items_product_id_idx").on(table.productId),
     check("purchase_items_quantity_positive", sql`${table.quantity} > 0`),
+  ],
+);
+
+export const purchaseBalanceEntries = pgTable(
+  "purchase_balance_entries",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    purchaseId: integer("purchase_id")
+      .notNull()
+      .references(() => purchases.id),
+    kind: balanceEntryKindEnum("kind").notNull(),
+    amountKobo: kobo("amount_kobo"),
+    reason: text("reason"),
+    idempotencyKey: uuid("idempotency_key").unique(),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    index("purchase_balance_entries_purchase_id_idx").on(table.purchaseId),
+    check("purchase_balance_entries_kind_allowed", sql`${table.kind} <> 'write_off'`),
+    check("purchase_balance_entries_amount_positive", sql`${table.amountKobo} > 0`),
+    check(
+      "purchase_balance_entries_payment_has_key",
+      sql`(${table.kind} = 'payment') = (${table.idempotencyKey} is not null)`,
+    ),
+    check("purchase_balance_entries_reason_given", sql`(${table.kind} = 'payment') = (${table.reason} is null)`),
   ],
 );
 
@@ -362,6 +454,7 @@ export const companySettings = pgTable(
     website: text("website"),
     registrationNumber: text("registration_number"),
     vatNumber: text("vat_number"),
+    defaultSupplierId: integer("default_supplier_id").references(() => suppliers.id),
     ...timestamps,
   },
   (table) => [check("company_settings_single_row", sql`${table.id} = ${sql.raw(String(COMPANY_SETTINGS_ID))}`)],
