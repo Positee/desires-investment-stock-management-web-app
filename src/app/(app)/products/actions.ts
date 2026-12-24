@@ -9,10 +9,10 @@ import { categories, productPictures, products } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { ROLES } from "@/lib/permissions";
+import { PICTURE_ERROR, readPicture } from "@/lib/pictures";
 import {
   CATEGORY_NAME_MAX_LENGTH,
   FEED_CODE_MAX_LENGTH,
-  MAX_PICTURE_BYTES,
   PACKAGE_TYPES,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
   PRODUCT_NAME_MAX_LENGTH,
@@ -67,8 +67,6 @@ const categoryInput = z.object({
     .max(CATEGORY_NAME_MAX_LENGTH, `Keep the name under ${CATEGORY_NAME_MAX_LENGTH} characters.`),
 });
 
-const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
-const PICTURE_ERROR = "That picture couldn't be used. Choose a JPG, PNG or WebP photo.";
 const DUPLICATE_NAME_ERROR = "A product with this name already exists.";
 const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this feed code.";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change products.";
@@ -80,6 +78,7 @@ export type ProductOption = {
   packageType: PackageType;
   salesPriceKobo: number;
   stockQuantity: number;
+  purchasePriceKobo?: number;
 };
 
 export type CategoryOption = { id: number; name: string };
@@ -95,12 +94,6 @@ class ProductRejectedError extends Error {
 
 function isProductId(value: number) {
   return Number.isSafeInteger(value) && value > 0;
-}
-
-async function readPicture(picture: Blob) {
-  if (picture.size === 0 || picture.size > MAX_PICTURE_BYTES) return null;
-  const data = Buffer.from(await picture.arrayBuffer());
-  return JPEG_SIGNATURE.every((byte, index) => data[index] === byte) ? data : null;
 }
 
 export async function createProduct(
@@ -156,7 +149,10 @@ export async function createProduct(
       return created;
     });
 
-    return { ok: true, data: product };
+    return {
+      ok: true,
+      data: currentUser.role === ROLES.superAdmin ? { ...product, purchasePriceKobo: purchasePrice } : product,
+    };
   } catch (error) {
     if (isUniqueViolation(error, "products_name_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { name: DUPLICATE_NAME_ERROR } };

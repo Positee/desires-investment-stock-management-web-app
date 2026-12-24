@@ -21,10 +21,13 @@ import {
 } from "@/components/ui/table-styles";
 import { formatIsoDate, toBusinessDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { formatProductCode, formatQuantity } from "@/lib/products";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
+import { ArchiveButton } from "../../archive-button";
 import { ProductThumbnail } from "../../products/product-thumbnail";
+import { setSupplierArchived } from "../actions";
 import {
   getRecentSupplierPurchases,
   getSupplier,
@@ -61,7 +64,7 @@ function EmailLink({ email }: { email: string | null }) {
 }
 
 export default async function SupplierPage({ params }: PageProps<"/suppliers/[id]">) {
-  await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const supplierId = Number((await params).id);
   if (!Number.isSafeInteger(supplierId) || supplierId < 1) notFound();
 
@@ -74,12 +77,16 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
   ]);
   if (!supplier) notFound();
 
+  const isArchived = supplier.archivedAt !== null;
   const stats = [
     {
       label: "You owe",
       value: formatKobo(supplier.outstandingKobo),
       note: supplier.outstandingKobo > 0 ? "Unpaid on recorded purchases" : "Nothing owed",
     },
+    ...(supplier.creditKobo > 0
+      ? [{ label: "Your credit", value: formatKobo(supplier.creditKobo), note: "Overpaid on recorded purchases" }]
+      : []),
     { label: "Total supplied", value: formatKobo(supplier.totalSuppliedKobo), note: "All completed purchases" },
     { label: "Paid", value: formatKobo(supplier.amountPaidKobo), note: "Across those purchases" },
     {
@@ -104,13 +111,29 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
           <h1 className="font-heading text-3xl text-brand-espresso">{supplier.name}</h1>
           {supplier.description && <p className="whitespace-pre-line text-brand-brown">{supplier.description}</p>}
         </div>
-        <ButtonLink href={`/suppliers/${supplier.id}/edit`} variant="secondary">
-          <Pencil className="size-5" aria-hidden />
-          Edit
-        </ButtonLink>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href={`/suppliers/${supplier.id}/edit`} variant="secondary">
+            <Pencil className="size-5" aria-hidden />
+            Edit
+          </ButtonLink>
+          {isSuperAdmin && (
+            <ArchiveButton
+              name={supplier.name}
+              isArchived={isArchived}
+              usedIn="purchases"
+              setArchived={setSupplierArchived.bind(null, supplier.id)}
+            />
+          )}
+        </div>
       </header>
 
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {isArchived && (
+        <p className="rounded-2xl bg-brand-espresso/5 px-5 py-3 text-sm text-brand-espresso">
+          This supplier is archived. They&apos;re hidden from new purchases, but past records still show them.
+        </p>
+      )}
+
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5">
             <dt className={sectionHeadingClasses}>{stat.label}</dt>
@@ -291,7 +314,6 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
                   <thead className={tableHeadClasses}>
                     <tr>
                       <th scope="col" className={headerCellClasses}>Reference</th>
-                      <th scope="col" className={headerCellClasses}>Date</th>
                       <th scope="col" className={`${headerCellClasses} text-right`}>Items</th>
                       <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
                       <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
@@ -305,9 +327,9 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
                           <Link href={`/purchases/${purchase.id}`} className={rowLinkClasses}>
                             {formatPurchaseReference(purchase.id)}
                           </Link>
-                        </td>
-                        <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>
-                          {formatIsoDate(purchase.purchaseDate)}
+                          <span className="block text-xs font-normal text-brand-brown">
+                            {formatIsoDate(purchase.purchaseDate)}
+                          </span>
                         </td>
                         <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{purchase.itemCount}</td>
                         <td data-label="Total" className={`${numberCellClasses} font-medium`}>
@@ -317,7 +339,14 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
                           {formatKobo(purchase.amountPaidKobo)}
                         </td>
                         <td data-label="Due" className={amountDueCellClasses(purchase.amountDueKobo)}>
-                          {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
+                          <span>
+                            {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
+                            {purchase.creditKobo > 0 && (
+                              <span className="block text-xs font-medium text-status-warning">
+                                {formatKobo(purchase.creditKobo)} credit
+                              </span>
+                            )}
+                          </span>
                         </td>
                       </LinkedRow>
                     ))}

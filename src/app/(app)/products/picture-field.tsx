@@ -14,6 +14,10 @@ type PictureFieldProps = {
   value: PictureChoice;
   onChange: (value: PictureChoice) => void;
   error?: string;
+  label?: string;
+  alt?: string;
+  hint?: string;
+  isWholePictureShown?: boolean;
 };
 
 const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp";
@@ -52,7 +56,17 @@ function readAsDataUrl(blob: Blob) {
   });
 }
 
-export function PictureField({ id, currentPictureUrl, value, onChange, error }: PictureFieldProps) {
+export function PictureField({
+  id,
+  currentPictureUrl,
+  value,
+  onChange,
+  error,
+  label = "Picture (optional)",
+  alt = "Product picture",
+  hint = "A clear photo of the product. Large photos are made smaller before upload.",
+  isWholePictureShown = false,
+}: PictureFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
@@ -81,7 +95,7 @@ export function PictureField({ id, currentPictureUrl, value, onChange, error }: 
   return (
     <div className="flex flex-col gap-4">
       <p id={`${id}-label`} className="text-sm font-medium text-brand-brown">
-        Picture (optional)
+        {label}
       </p>
       <div
         className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-3xl border ${message ? "border-status-error" : "border-dashed border-brand-espresso/20"} bg-surface-cream`}
@@ -89,11 +103,11 @@ export function PictureField({ id, currentPictureUrl, value, onChange, error }: 
         {previewUrl ? (
           <Image
             src={previewUrl}
-            alt="Product picture"
+            alt={alt}
             fill
             unoptimized
             sizes="20rem"
-            className="object-cover"
+            className={isWholePictureShown ? "object-contain p-4" : "object-cover"}
           />
         ) : (
           <Package className="size-16 text-brand-espresso/20" aria-hidden />
@@ -133,7 +147,7 @@ export function PictureField({ id, currentPictureUrl, value, onChange, error }: 
         )}
       </div>
       <p id={messageId} className={`text-sm ${message ? "text-status-error" : "text-brand-brown"}`}>
-        {message ?? "A clear photo of the product. Large photos are made smaller before upload."}
+        {message ?? hint}
       </p>
     </div>
   );

@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { customers, products, saleItems, sales, user } from "@/db/schema";
+import { customers, products, saleBalanceEntries, saleItems, sales, user } from "@/db/schema";
 
 export const SALES_PAGE_SIZE = 20;
 
@@ -28,6 +28,8 @@ export async function getSalesPage(page: number) {
         totalKobo: sales.totalKobo,
         amountPaidKobo: sales.amountPaidKobo,
         amountDueKobo: sales.amountDueKobo,
+        creditKobo: sales.creditKobo,
+        creditClearedKobo: sales.creditClearedKobo,
         status: sales.status,
         recordedBy: user.name,
         itemCount: count(saleItems.id),
@@ -56,13 +58,19 @@ export async function getSale(saleId: number) {
         customerId: sales.customerId,
         customerName: customers.name,
         customerPhone: customers.phone,
+        customerAdditionalPhones: customers.additionalPhones,
         customerAddress: customers.address,
         subtotalKobo: sales.subtotalKobo,
         discountBasisPoints: sales.discountBasisPoints,
         discountKobo: sales.discountKobo,
+        transportRateKobo: sales.transportRateKobo,
+        transportKobo: sales.transportKobo,
         totalKobo: sales.totalKobo,
         amountPaidKobo: sales.amountPaidKobo,
         amountDueKobo: sales.amountDueKobo,
+        creditKobo: sales.creditKobo,
+        creditClearedKobo: sales.creditClearedKobo,
+        writtenOffKobo: sales.writtenOffKobo,
         status: sales.status,
         recordedBy: user.name,
         createdAt: sales.createdAt,
@@ -88,4 +96,20 @@ export async function getSale(saleId: number) {
   ]);
 
   return sale ? { ...sale, items } : null;
+}
+
+export function getSaleBalanceEntries(saleId: number) {
+  return db
+    .select({
+      id: saleBalanceEntries.id,
+      kind: saleBalanceEntries.kind,
+      amountKobo: saleBalanceEntries.amountKobo,
+      reason: saleBalanceEntries.reason,
+      createdAt: saleBalanceEntries.createdAt,
+      recordedBy: user.name,
+    })
+    .from(saleBalanceEntries)
+    .innerJoin(user, eq(saleBalanceEntries.createdById, user.id))
+    .where(eq(saleBalanceEntries.saleId, saleId))
+    .orderBy(asc(saleBalanceEntries.id));
 }

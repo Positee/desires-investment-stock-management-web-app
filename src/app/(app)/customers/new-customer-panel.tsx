@@ -6,6 +6,7 @@ import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { DEFAULT_CUSTOMER_TYPE } from "@/lib/customers";
+import { AdditionalPhonesField, type PhoneDraft } from "./additional-phones-field";
 import { createCustomer, type CustomerOption } from "./actions";
 import { CustomerTypePicker } from "./customer-type-picker";
 
@@ -17,6 +18,7 @@ type NewCustomerPanelProps = {
 export function NewCustomerPanel({ onCreated, onCancel }: NewCustomerPanelProps) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [additionalPhones, setAdditionalPhones] = useState<PhoneDraft[]>([]);
   const [email, setEmail] = useState("");
   const [customerType, setCustomerType] = useState(DEFAULT_CUSTOMER_TYPE);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -27,7 +29,13 @@ export function NewCustomerPanel({ onCreated, onCancel }: NewCustomerPanelProps)
     setIsSaving(true);
     setFieldErrors({});
     try {
-      const result = await createCustomer({ name, phone, email, customerType });
+      const result = await createCustomer({
+        name,
+        phone,
+        additionalPhones: additionalPhones.map((draft) => draft.phone),
+        email,
+        customerType,
+      });
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
         return;
@@ -68,13 +76,21 @@ export function NewCustomerPanel({ onCreated, onCancel }: NewCustomerPanelProps)
         autoFocus
       />
       <div className="grid gap-5 sm:grid-cols-2">
-        <PhoneField
-          id="new-customer-phone"
-          label="Phone number"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value)}
-          error={fieldErrors.phone}
-        />
+        <div className="flex flex-col gap-4">
+          <PhoneField
+            id="new-customer-phone"
+            label="Phone number"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            error={fieldErrors.phone}
+          />
+          <AdditionalPhonesField
+            idPrefix="new-customer-phone"
+            phones={additionalPhones}
+            onChange={setAdditionalPhones}
+            fieldErrors={fieldErrors}
+          />
+        </div>
         <EmailField
           id="new-customer-email"
           label="Email (optional)"

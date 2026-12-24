@@ -6,15 +6,18 @@ import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import { CUSTOMER_NOTES_MAX_LENGTH, type CustomerType } from "@/lib/customers";
+import { AdditionalPhonesField, type PhoneDraft } from "./additional-phones-field";
 import { createCustomer, updateCustomer } from "./actions";
 import { CustomerTypePicker } from "./customer-type-picker";
 
 export type CustomerFormValues = {
   name: string;
   phone: string;
+  additionalPhones: PhoneDraft[];
   email: string;
   customerType: CustomerType;
   address: string;
@@ -47,7 +50,11 @@ export function CustomerForm({ initialValues, cancelHref, canSetCreditLimit, cus
     setFormError(null);
     setFieldErrors({});
 
-    const input = { ...values, creditLimit: canSetCreditLimit ? values.creditLimit : undefined };
+    const input = {
+      ...values,
+      additionalPhones: values.additionalPhones.map((draft) => draft.phone),
+      creditLimit: canSetCreditLimit ? values.creditLimit : undefined,
+    };
 
     try {
       const result = customerId ? await updateCustomer(customerId, input) : await createCustomer(input);
@@ -79,13 +86,21 @@ export function CustomerForm({ initialValues, cancelHref, canSetCreditLimit, cus
           autoFocus={!customerId}
         />
         <div className="grid gap-6 sm:grid-cols-2">
-          <PhoneField
-            id="customer-phone"
-            label="Phone number"
-            value={values.phone}
-            onChange={(event) => setValue("phone", event.target.value)}
-            error={fieldErrors.phone}
-          />
+          <div className="flex flex-col gap-4">
+            <PhoneField
+              id="customer-phone"
+              label="Phone number"
+              value={values.phone}
+              onChange={(event) => setValue("phone", event.target.value)}
+              error={fieldErrors.phone}
+            />
+            <AdditionalPhonesField
+              idPrefix="customer-phone"
+              phones={values.additionalPhones}
+              onChange={(additionalPhones) => setValue("additionalPhones", additionalPhones)}
+              fieldErrors={fieldErrors}
+            />
+          </div>
           <EmailField
             id="customer-email"
             label="Email (optional)"
@@ -108,14 +123,12 @@ export function CustomerForm({ initialValues, cancelHref, canSetCreditLimit, cus
           error={fieldErrors.address}
         />
         {canSetCreditLimit && (
-          <TextField
+          <MoneyField
             id="customer-credit-limit"
             label="Credit limit (optional)"
-            inputMode="decimal"
-            startAdornment="₦"
             placeholder="No limit"
             value={values.creditLimit}
-            onChange={(event) => setValue("creditLimit", event.target.value)}
+            onValueChange={(value) => setValue("creditLimit", value)}
             error={fieldErrors.creditLimit}
             hint="The most this customer may owe. Sales over it show a warning. Leave empty for no limit."
           />

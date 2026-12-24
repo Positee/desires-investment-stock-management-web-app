@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatProductCode, parseProductCode } from "./products";
+import { formatProductCode, parseProductCode, summariseStock } from "./products";
 
 describe("product codes", () => {
   it("pads the product id to four digits", () => {
@@ -17,5 +17,28 @@ describe("product codes", () => {
     expect(parseProductCode("Layer feed")).toBeNull();
     expect(parseProductCode("PRD-")).toBeNull();
     expect(parseProductCode("PRD-1234567890")).toBeNull();
+  });
+});
+
+describe("stock totals", () => {
+  it("adds the money and keeps each package type apart", () => {
+    expect(
+      summariseStock([
+        { packageType: "bag", productCount: 2, quantity: 591, costKobo: 500_000, sellingKobo: 650_000 },
+        { packageType: "bottle", productCount: 1, quantity: 12, costKobo: 30_000, sellingKobo: 42_000 },
+      ]),
+    ).toEqual({
+      totalProducts: 3,
+      costKobo: 530_000,
+      sellingKobo: 692_000,
+      quantities: [
+        { packageType: "bag", quantity: 591 },
+        { packageType: "bottle", quantity: 12 },
+      ],
+    });
+  });
+
+  it("returns zeros when no product matches", () => {
+    expect(summariseStock([])).toEqual({ totalProducts: 0, costKobo: 0, sellingKobo: 0, quantities: [] });
   });
 });

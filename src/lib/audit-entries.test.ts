@@ -43,6 +43,21 @@ describe("describeAuditEntry", () => {
     expect(view.lines).toEqual(["Layer Feed × 3 at ₦12,500.00. Stock 20 → 17"]);
   });
 
+  it("shows transport only on entries that charged it", () => {
+    const withTransport = {
+      ...saleEntry,
+      changes: { ...saleEntry.changes, transportRateKobo: 30_000, transportKobo: 90_000 },
+    };
+
+    expect(describeAuditEntry(parseAuditEntry(withTransport), names).details).toContainEqual({
+      label: "Transport",
+      value: "₦900.00 (₦300.00 per item)",
+    });
+    expect(
+      describeAuditEntry(parseAuditEntry(saleEntry), names).details.some((detail) => detail.label === "Transport"),
+    ).toBe(false);
+  });
+
   it("summarises a purchase paid in full", () => {
     const view = describeAuditEntry(
       parseAuditEntry({
@@ -63,6 +78,26 @@ describe("describeAuditEntry", () => {
     expect(view.record).toEqual({ label: "PUR-000004" });
     expect(view.summary).toBe("Agro Supplies Ltd · 1 product · ₦200,000.00 · Paid in full");
     expect(view.lines).toEqual(["Layer Feed × 20. Stock 0 → 20"]);
+  });
+
+  it("shows the unit price on purchases that have one", () => {
+    const view = describeAuditEntry(
+      parseAuditEntry({
+        action: "purchase.created",
+        entityId: "5",
+        changes: {
+          items: [{ quantity: 20, productId: 1, unitPriceKobo: 1000000, stockAfter: 40, stockBefore: 20 }],
+          totalKobo: 20000000,
+          supplierId: 1,
+          purchaseDate: "2026-12-24",
+          amountDueKobo: 0,
+          amountPaidKobo: 20000000,
+        },
+      }),
+      names,
+    );
+
+    expect(view.lines).toEqual(["Layer Feed × 20 at ₦10,000.00. Stock 20 → 40"]);
   });
 
   it("shows each edited product field as before and after", () => {
@@ -306,5 +341,111 @@ describe("staff, account and company entries", () => {
     });
 
     expect(describeAuditEntry(entry, names).summary).toBe("Changed tagline and phone");
+  });
+});
+
+describe("balance entries", () => {
+  const payment = {
+    entityId: "1",
+    changes: {
+      amountKobo: 500_000,
+      amountPaidKobo: { from: 3_000_000, to: 3_500_000 },
+      amountDueKobo: { from: 375_000, to: 0 },
+      creditKobo: { from: 0, to: 125_000 },
+    },
+  };
+
+  it("shows a customer payment that went over what was owed", () => {
+    const view = describeAuditEntry(parseAuditEntry({ ...payment, action: "sale.payment_recorded" }), names);
+
+    expect(view.activity).toBe("Customer payment recorded");
+    expect(view.record).toEqual({ label: "SAL-000001" });
+    expect(view.summary).toBe("₦5,000.00 received · Overpaid by ₦1,250.00");
+    expect(view.details).toContainEqual({ label: "Amount due", value: "₦3,750.00 → ₦0.00" });
+    expect(view.details).toContainEqual({ label: "Overpaid", value: "₦1,250.00" });
+  });
+
+  it("names a supplier payment as money paid out", () => {
+    const view = describeAuditEntry(parseAuditEntry({ ...payment, action: "purchase.payment_recorded" }), names);
+
+    expect(view.activity).toBe("Supplier payment recorded");
+    expect(view.summary).toBe("₦5,000.00 paid · Overpaid by ₦1,250.00");
+  });
+
+  it.each([
+    ["sale.credit_cleared", "Customer credit cleared"],
+    ["purchase.credit_cleared", "Supplier credit cleared"],
+  ])("keeps the reason on %s", (action, activity) => {
+    const entry = parseAuditEntry({ action, entityId: "1", changes: { amountKobo: 125_000, reason: "Refunded in cash" } });
+
+    expect(describeAuditEntry(entry, names)).toMatchObject({
+      activity,
+      summary: "₦1,250.00 · Refunded in cash",
+    });
+  });
+
+  it("lists each sale a write-off covered", () => {
+    const entry = parseAuditEntry({
+      action: "customer.balance_written_off",
+      entityId: "1",
+      changes: { amountKobo: 375_000, reason: "Business closed", sales: [{ saleId: 1, amountKobo: 375_000 }] },
+    });
+    const view = describeAuditEntry(entry, names);
+
+    expect(collectAuditReferences([entry]).customerIds).toEqual(new Set([1]));
+    expect(view.record.label).toBe("Mama Ade");
+    expect(view.summary).toBe("₦3,750.00 · Business closed");
+    expect(view.lines).toEqual(["SAL-000001: ₦3,750.00"]);
+  });
+
+  it("still reads sales recorded before overpayments were tracked", () => {
+    const view = describeAuditEntry(parseAuditEntry(saleEntry), names);
+
+    expect(view.details.some((detail) => detail.label === "Overpaid")).toBe(false);
+  });
+});
+
+describe("archived contacts, phones and default supplier", () => {
+  it.each([
+    ["customer.archived", "Customer archived", "Mama Ade", "Hidden from new sales"],
+    ["customer.restored", "Customer restored", "Mama Ade", "Back in new sales"],
+    ["supplier.archived", "Supplier archived", "Agro Supplies Ltd", "Hidden from new purchases"],
+    ["supplier.restored", "Supplier restored", "Agro Supplies Ltd", "Back in new purchases"],
+  ])("describes %s", (action, activity, label, summary) => {
+    const view = describeAuditEntry(parseAuditEntry({ action, entityId: "1", changes: {} }), names);
+
+    expect(view).toMatchObject({ activity, summary });
+    expect(view.record.label).toBe(label);
+  });
+
+  it("shows the other phone numbers a customer edit changed", () => {
+    const entry = parseAuditEntry({
+      action: "customer.updated",
+      entityId: "1",
+      changes: { additionalPhones: { from: [], to: ["0803 123 4567", "0805 123 4567"] } },
+    });
+
+    expect(describeAuditEntry(entry, names).summary).toBe(
+      "Other phone numbers: None → 0803 123 4567, 0805 123 4567",
+    );
+  });
+
+  it("names the default supplier that was chosen", () => {
+    const entry = parseAuditEntry({
+      action: "company.updated",
+      entityId: "1",
+      changes: { defaultSupplierId: { from: null, to: 1 } },
+    });
+
+    expect(collectAuditReferences([entry]).supplierIds).toEqual(new Set([1]));
+    expect(describeAuditEntry(entry, names).summary).toBe(
+      "Default supplier: None → Agro Supplies Ltd",
+    );
+  });
+
+  it("says when a supplier logo was replaced", () => {
+    const entry = parseAuditEntry({ action: "supplier.updated", entityId: "1", changes: { logo: "replaced" } });
+
+    expect(describeAuditEntry(entry, names).summary).toBe("Logo: Replaced");
   });
 });

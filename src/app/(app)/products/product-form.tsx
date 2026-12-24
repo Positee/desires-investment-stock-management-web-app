@@ -6,6 +6,7 @@ import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
+import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
 import {
@@ -146,24 +147,18 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
                 </option>
               ))}
             </SelectField>
-            <TextField
+            <MoneyField
               id="product-purchase-price"
               label="Cost price"
-              inputMode="decimal"
-              startAdornment="₦"
-              placeholder="0.00"
               value={values.purchasePrice}
-              onChange={(event) => setValue("purchasePrice", event.target.value)}
+              onValueChange={(value) => setValue("purchasePrice", value)}
               error={fieldErrors.purchasePrice}
             />
-            <TextField
+            <MoneyField
               id="product-sales-price"
               label="Selling price"
-              inputMode="decimal"
-              startAdornment="₦"
-              placeholder="0.00"
               value={values.salesPrice}
-              onChange={(event) => setValue("salesPrice", event.target.value)}
+              onValueChange={(value) => setValue("salesPrice", value)}
               error={fieldErrors.salesPrice}
             />
           </div>

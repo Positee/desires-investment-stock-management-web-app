@@ -21,6 +21,7 @@ export default async function NewCustomerPage() {
         initialValues={{
           name: "",
           phone: "",
+          additionalPhones: [],
           email: "",
           customerType: DEFAULT_CUSTOMER_TYPE,
           address: "",

@@ -5,32 +5,61 @@ import {
   getSalesReport,
   getStockReport,
 } from "@/app/(app)/reports/queries";
-import { businessToday } from "@/lib/dates";
-import { excelResponse, type ExcelColumn } from "@/lib/excel";
+import { businessToday, formatBusinessDateTime } from "@/lib/dates";
+import { exportResponse } from "@/lib/export-response";
+import { moneyColumn as money, readExportFormat, textColumn as text } from "@/lib/exports";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { readReportRange, REPORT_KINDS, type ReportRange } from "@/lib/reports";
 import { formatSaleNumber } from "@/lib/sales";
 import { requireSuperAdmin } from "@/lib/session";
 
-const text = (header: string, width = 16): ExcelColumn => ({ header, width });
-const money = (header: string): ExcelColumn => ({ header: `${header} (NGN)`, width: 24, isMoney: true });
-
 async function salesSheet(range: ReportRange) {
   const { rows, summary } = await getSalesReport(range);
   return {
     name: "Sales",
-    columns: [text("Sale"), text("Date"), text("Customer", 32), text("Products"), money("Total"), money("Paid"), money("Due")],
+    columns: [
+      text("Sale"),
+      text("Date"),
+      text("Recorded", 24),
+      text("Customer", 32),
+      text("Items", 48),
+      money("Transport"),
+      money("Total"),
+      money("Paid"),
+      money("Due"),
+      money("Credit"),
+      money("Credit settled"),
+      money("Written off"),
+    ],
     rows: [
       ...rows.map((row) => [
         formatSaleNumber(row.id),
         row.saleDate,
+        formatBusinessDateTime(row.createdAt),
         row.customerName,
-        row.itemCount,
+        row.itemsList,
+        row.transportKobo,
         row.totalKobo,
         row.amountPaidKobo,
         row.amountDueKobo,
+        row.creditKobo,
+        row.creditClearedKobo,
+        row.writtenOffKobo,
       ]),
-      ["Totals", "", "", "", summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
+      [
+        "Totals",
+        "",
+        "",
+        "",
+        "",
+        summary.transportKobo,
+        summary.totalKobo,
+        summary.amountPaidKobo,
+        summary.amountDueKobo,
+        summary.creditKobo,
+        summary.creditClearedKobo,
+        summary.writtenOffKobo,
+      ],
     ],
   };
 }
@@ -39,18 +68,46 @@ async function purchasesSheet(range: ReportRange) {
   const { rows, summary } = await getPurchasesReport(range);
   return {
     name: "Purchases",
-    columns: [text("Purchase"), text("Date"), text("Supplier", 32), text("Products"), money("Total"), money("Paid"), money("Due")],
+    columns: [
+      text("Purchase"),
+      text("Date"),
+      text("Recorded", 24),
+      text("Supplier", 32),
+      text("Items", 48),
+      money("Transport"),
+      money("Total"),
+      money("Paid"),
+      money("Due"),
+      money("Credit"),
+      money("Credit settled"),
+    ],
     rows: [
       ...rows.map((row) => [
         formatPurchaseReference(row.id),
         row.purchaseDate,
+        formatBusinessDateTime(row.createdAt),
         row.supplierName,
-        row.itemCount,
+        row.itemsList,
+        row.transportKobo,
         row.totalKobo,
         row.amountPaidKobo,
         row.amountDueKobo,
+        row.creditKobo,
+        row.creditClearedKobo,
       ]),
-      ["Totals", "", "", "", summary.totalKobo, summary.amountPaidKobo, summary.amountDueKobo],
+      [
+        "Totals",
+        "",
+        "",
+        "",
+        "",
+        summary.transportKobo,
+        summary.totalKobo,
+        summary.amountPaidKobo,
+        summary.amountDueKobo,
+        summary.creditKobo,
+        summary.creditClearedKobo,
+      ],
     ],
   };
 }
@@ -92,6 +149,7 @@ async function profitabilitySheet(range: ReportRange) {
       ...rows.map((row) => [row.name, row.packageType, row.quantity, row.salesKobo, row.costKobo, row.profitKobo]),
       ["Discounts given", "", "", -summary.discountKobo, null, -summary.discountKobo],
       ["Totals", "", summary.quantity, summary.salesKobo - summary.discountKobo, summary.costKobo, summary.profitKobo],
+      ["Transport charged, not in the totals", "", "", summary.transportKobo, null, null],
     ],
   };
 }
@@ -112,5 +170,9 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/repo
   const params = request.nextUrl.searchParams;
   const range = readReportRange(params.get("from"), params.get("to"));
   const period = kind === "stock" ? businessToday() : `${range.from}-to-${range.to}`;
-  return excelResponse(`${kind}-report-${period}`, await SHEETS[kind](range));
+  return exportResponse(
+    `${kind}-report-${period}`,
+    readExportFormat(params.get("format")),
+    await SHEETS[kind](range),
+  );
 }

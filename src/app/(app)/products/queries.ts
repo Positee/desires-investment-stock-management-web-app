@@ -1,8 +1,17 @@
 import "server-only";
-import { and, asc, count, eq, ilike, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, or, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, productPictures, products, purchaseItems, saleItems, user } from "@/db/schema";
-import { parseProductCode, type ProductStatus } from "@/lib/products";
+import {
+  categories,
+  productPictures,
+  products,
+  purchaseItems,
+  purchases,
+  saleItems,
+  supplierProducts,
+  user,
+} from "@/db/schema";
+import { parseProductCode, summariseStock, type ProductStatus } from "@/lib/products";
 
 export const PRODUCTS_PAGE_SIZE = 20;
 
@@ -13,7 +22,7 @@ type ProductsPageFilters = {
   page: number;
 };
 
-export function getProductOptions() {
+export function getProductOptions({ includeCost = false } = {}) {
   return db
     .select({
       id: products.id,
@@ -21,6 +30,7 @@ export function getProductOptions() {
       packageType: products.packageType,
       salesPriceKobo: products.salesPriceKobo,
       stockQuantity: products.stockQuantity,
+      ...(includeCost && { purchasePriceKobo: products.purchasePriceKobo }),
     })
     .from(products)
     .where(isNull(products.archivedAt))
@@ -57,11 +67,44 @@ export function getPriceList() {
       name: products.name,
       feedCode: products.feedCode,
       packageType: products.packageType,
-      salesPriceKobo: products.salesPriceKobo,
+      priceKobo: products.salesPriceKobo,
     })
     .from(products)
     .where(isNull(products.archivedAt))
     .orderBy(asc(products.name));
+}
+
+export async function getSupplierPriceList(supplierId: number) {
+  const [linkedProduct] = await db
+    .select({ productId: supplierProducts.productId })
+    .from(supplierProducts)
+    .where(eq(supplierProducts.supplierId, supplierId))
+    .limit(1);
+  const offered = db
+    .select({ productId: supplierProducts.productId })
+    .from(supplierProducts)
+    .where(eq(supplierProducts.supplierId, supplierId));
+  const bought = db
+    .select({ productId: purchaseItems.productId })
+    .from(purchaseItems)
+    .innerJoin(purchases, eq(purchaseItems.purchaseId, purchases.id))
+    .where(and(eq(purchases.supplierId, supplierId), eq(purchases.status, "completed")));
+  return db
+    .select({
+      id: products.id,
+      name: products.name,
+      feedCode: products.feedCode,
+      packageType: products.packageType,
+      priceKobo: products.purchasePriceKobo,
+    })
+    .from(products)
+    .where(
+      and(
+        isNull(products.archivedAt),
+        linkedProduct ? or(inArray(products.id, offered), inArray(products.id, bought)) : undefined,
+      ),
+    )
+    .orderBy(asc(products.feedCode), asc(products.name));
 }
 
 export function getCategoryOptions() {
@@ -88,7 +131,7 @@ export async function getProductsPage({ search, categoryId, status, page }: Prod
     search ? searchCondition(search) : undefined,
   );
 
-  const [rows, [{ totalProducts }]] = await Promise.all([
+  const [rows, stockByPackage] = await Promise.all([
     db
       .select({
         id: products.id,
@@ -109,10 +152,21 @@ export async function getProductsPage({ search, categoryId, status, page }: Prod
       .orderBy(asc(products.name))
       .limit(PRODUCTS_PAGE_SIZE)
       .offset((page - 1) * PRODUCTS_PAGE_SIZE),
-    db.select({ totalProducts: count() }).from(products).where(where),
+    db
+      .select({
+        packageType: products.packageType,
+        productCount: count(),
+        quantity: sum(products.stockQuantity).mapWith(Number),
+        costKobo: sum(sql`${products.stockQuantity} * ${products.purchasePriceKobo}`).mapWith(Number),
+        sellingKobo: sum(sql`${products.stockQuantity} * ${products.salesPriceKobo}`).mapWith(Number),
+      })
+      .from(products)
+      .where(where)
+      .groupBy(products.packageType)
+      .orderBy(asc(products.packageType)),
   ]);
 
-  return { rows, totalProducts };
+  return { rows, ...summariseStock(stockByPackage) };
 }
 
 export async function getProduct(productId: number) {
