@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -48,6 +49,7 @@ type RecordPaymentButtonProps = {
 };
 
 export function RecordPaymentButton({ amountDueKobo, creditLabel, recordPayment }: RecordPaymentButtonProps) {
+  const router = useRouter();
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [amountError, setAmountError] = useState<string>();
@@ -67,10 +69,11 @@ export function RecordPaymentButton({ amountDueKobo, creditLabel, recordPayment 
 
   function close() {
     if (isSaving) return;
-    if (isAwaitingRetry && !window.confirm("This payment wasn't confirmed. Check the payment list before recording it again.")) {
-      return;
+    if (isAwaitingRetry) {
+      if (!window.confirm("This payment wasn't confirmed. Check the payment list before recording it again.")) return;
+      setIsAwaitingRetry(false);
+      router.refresh();
     }
-    setIsAwaitingRetry(false);
     setIdempotencyKey(null);
   }
 
@@ -81,7 +84,7 @@ export function RecordPaymentButton({ amountDueKobo, creditLabel, recordPayment 
     setError(null);
     setAmountError(undefined);
     try {
-      const result = await recordPayment({ idempotencyKey, amount });
+      const result = await recordPayment({ idempotencyKey, expectedAmountDueKobo: amountDueKobo, amount });
       setIsAwaitingRetry(false);
       if (!result.ok) {
         setError(result.error);

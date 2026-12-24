@@ -11,6 +11,7 @@ type BalanceRow = {
   amountDueKobo: number;
   writtenOffKobo?: number;
   creditKobo: number;
+  creditClearedKobo: number;
 };
 
 function itemsList(items: typeof saleItems | typeof purchaseItems) {
@@ -25,6 +26,7 @@ function summariseBalances(rows: BalanceRow[]) {
     amountDueKobo: 0,
     writtenOffKobo: 0,
     creditKobo: 0,
+    creditClearedKobo: 0,
   };
   for (const row of rows) {
     summary.transportKobo += row.transportKobo;
@@ -33,6 +35,7 @@ function summariseBalances(rows: BalanceRow[]) {
     summary.amountDueKobo += row.amountDueKobo;
     summary.writtenOffKobo += row.writtenOffKobo ?? 0;
     summary.creditKobo += row.creditKobo;
+    summary.creditClearedKobo += row.creditClearedKobo;
   }
   return summary;
 }
@@ -51,6 +54,7 @@ export async function getSalesReport({ from, to }: ReportRange) {
       amountDueKobo: sales.amountDueKobo,
       writtenOffKobo: sales.writtenOffKobo,
       creditKobo: sales.creditKobo,
+      creditClearedKobo: sales.creditClearedKobo,
     })
     .from(sales)
     .innerJoin(customers, eq(sales.customerId, customers.id))
@@ -75,6 +79,7 @@ export async function getPurchasesReport({ from, to }: ReportRange) {
       amountPaidKobo: purchases.amountPaidKobo,
       amountDueKobo: purchases.amountDueKobo,
       creditKobo: purchases.creditKobo,
+      creditClearedKobo: purchases.creditClearedKobo,
     })
     .from(purchases)
     .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))

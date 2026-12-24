@@ -99,6 +99,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchase
         <p className="mt-4">Amount paid: {formatKobo(purchase.amountPaidKobo)}</p>
         <p>Amount due: {formatKobo(purchase.amountDueKobo)}</p>
         {purchase.creditKobo > 0 && <p>Our credit with you: {formatKobo(purchase.creditKobo)}</p>}
+        {purchase.creditClearedKobo > 0 && <p>Credit settled: {formatKobo(purchase.creditClearedKobo)}</p>}
         <p className="mt-4">Recorded by {purchase.recordedBy}.</p>
       </PrintDocument>
     </div>

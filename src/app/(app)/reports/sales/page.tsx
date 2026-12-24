@@ -42,6 +42,9 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
         { label: "Paid", value: formatKobo(summary.amountPaidKobo) },
         { label: "Due", value: formatKobo(summary.amountDueKobo) },
         ...(summary.creditKobo > 0 ? [{ label: "Credit", value: formatKobo(summary.creditKobo) }] : []),
+        ...(summary.creditClearedKobo > 0
+          ? [{ label: "Credit settled", value: formatKobo(summary.creditClearedKobo) }]
+          : []),
         ...(summary.writtenOffKobo > 0 ? [{ label: "Written off", value: formatKobo(summary.writtenOffKobo) }] : []),
       ]}
     >
@@ -81,6 +84,11 @@ export default async function SalesReportPage({ searchParams }: PageProps<"/repo
                 {formatKobo(row.amountDueKobo)}
                 {row.creditKobo > 0 && (
                   <span className="block text-xs text-status-warning">{formatKobo(row.creditKobo)} credit</span>
+                )}
+                {row.creditClearedKobo > 0 && (
+                  <span className="block text-xs text-brand-brown">
+                    {formatKobo(row.creditClearedKobo)} credit settled
+                  </span>
                 )}
                 {row.writtenOffKobo > 0 && (
                   <span className="block text-xs text-brand-brown">{formatKobo(row.writtenOffKobo)} written off</span>

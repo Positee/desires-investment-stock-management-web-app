@@ -48,6 +48,9 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
       : []),
     { label: "Amount due", value: formatDocumentAmount(sale.amountDueKobo) },
     ...(sale.creditKobo > 0 ? [{ label: "Your credit", value: formatDocumentAmount(sale.creditKobo) }] : []),
+    ...(sale.creditClearedKobo > 0
+      ? [{ label: "Credit settled", value: formatDocumentAmount(sale.creditClearedKobo) }]
+      : []),
   ];
 
   return (

@@ -30,6 +30,7 @@ async function salesSheet(range: ReportRange) {
       money("Paid"),
       money("Due"),
       money("Credit"),
+      money("Credit settled"),
       money("Written off"),
     ],
     rows: [
@@ -44,6 +45,7 @@ async function salesSheet(range: ReportRange) {
         row.amountPaidKobo,
         row.amountDueKobo,
         row.creditKobo,
+        row.creditClearedKobo,
         row.writtenOffKobo,
       ]),
       [
@@ -57,6 +59,7 @@ async function salesSheet(range: ReportRange) {
         summary.amountPaidKobo,
         summary.amountDueKobo,
         summary.creditKobo,
+        summary.creditClearedKobo,
         summary.writtenOffKobo,
       ],
     ],
@@ -78,6 +81,7 @@ async function purchasesSheet(range: ReportRange) {
       money("Paid"),
       money("Due"),
       money("Credit"),
+      money("Credit settled"),
     ],
     rows: [
       ...rows.map((row) => [
@@ -91,6 +95,7 @@ async function purchasesSheet(range: ReportRange) {
         row.amountPaidKobo,
         row.amountDueKobo,
         row.creditKobo,
+        row.creditClearedKobo,
       ]),
       [
         "Totals",
@@ -103,6 +108,7 @@ async function purchasesSheet(range: ReportRange) {
         summary.amountPaidKobo,
         summary.amountDueKobo,
         summary.creditKobo,
+        summary.creditClearedKobo,
       ],
     ],
   };

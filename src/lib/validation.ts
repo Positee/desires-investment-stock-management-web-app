@@ -8,6 +8,7 @@ import { TRANSPORT_RATE_PROBLEM } from "./transport";
 
 export const paymentInput = z.object({
   idempotencyKey: z.uuid(),
+  expectedAmountDueKobo: z.number().int().nonnegative(),
   amount: z.string().transform((value, context) => {
     const kobo = parseNairaToKobo(value);
     if (!kobo) {

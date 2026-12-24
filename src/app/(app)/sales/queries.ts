@@ -68,6 +68,7 @@ export async function getSale(saleId: number) {
         amountPaidKobo: sales.amountPaidKobo,
         amountDueKobo: sales.amountDueKobo,
         creditKobo: sales.creditKobo,
+        creditClearedKobo: sales.creditClearedKobo,
         writtenOffKobo: sales.writtenOffKobo,
         status: sales.status,
         recordedBy: user.name,

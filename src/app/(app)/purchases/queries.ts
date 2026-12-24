@@ -50,6 +50,7 @@ export async function getPurchase(purchaseId: number) {
         amountPaidKobo: purchases.amountPaidKobo,
         amountDueKobo: purchases.amountDueKobo,
         creditKobo: purchases.creditKobo,
+        creditClearedKobo: purchases.creditClearedKobo,
         status: purchases.status,
         recordedBy: user.name,
         createdAt: purchases.createdAt,

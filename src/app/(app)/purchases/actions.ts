@@ -227,7 +227,7 @@ export async function recordPurchasePayment(purchaseId: number, input: PaymentIn
   if (!parsed.success) {
     return { ok: false, error: "Check the amount.", fieldErrors: toFieldErrors(parsed.error) };
   }
-  const { idempotencyKey, amount } = parsed.data;
+  const { idempotencyKey, expectedAmountDueKobo, amount } = parsed.data;
 
   try {
     await db.transaction(async (tx) => {
@@ -253,7 +253,10 @@ export async function recordPurchasePayment(purchaseId: number, input: PaymentIn
       }
 
       if (current.amountDueKobo === 0) {
-        throw new PurchaseRejectedError("Nothing is owed on this purchase any more. Refresh the page to see its latest balance.");
+        throw new PurchaseRejectedError("Nothing is owed on this purchase any more.");
+      }
+      if (current.amountDueKobo !== expectedAmountDueKobo) {
+        throw new PurchaseRejectedError("The amount due changed while this form was open. Check the new amount, then record the payment again.");
       }
 
       const amountPaidKobo = current.amountPaidKobo + amount;
@@ -285,6 +288,7 @@ export async function recordPurchasePayment(purchaseId: number, input: PaymentIn
     });
   } catch (error) {
     if (error instanceof PurchaseRejectedError) {
+      refresh();
       return { ok: false, error: error.message, fieldErrors: error.fieldErrors };
     }
     throw error;
