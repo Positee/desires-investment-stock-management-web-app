@@ -8,6 +8,7 @@ import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
 import {
   amountDueCellClasses,
   cellClasses,
+  denseTableClasses,
   desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/table-styles";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
 import { getProductOptions } from "../products/queries";
@@ -27,19 +29,20 @@ import { getDefaultSupplierId } from "../settings/company/queries";
 import { getSupplierOptions } from "../suppliers/queries";
 import { NewPurchaseDialog } from "./new-purchase-dialog";
 import { getPurchasesPage, PURCHASES_PAGE_SIZE } from "./queries";
+import { PurchaseBalanceActions } from "./purchase-balance-actions";
 
 type PurchasesPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
-  await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const page = parsePageParam((await searchParams).page);
 
-  const [{ rows, totalPurchases }, suppliers, products, defaultSupplierId] = await Promise.all([
+  const [{ rows, totalPurchases, totalDueKobo, totalCreditKobo }, suppliers, products, defaultSupplierId] = await Promise.all([
     getPurchasesPage(page),
     getSupplierOptions(),
-    getProductOptions(),
+    getProductOptions({ includeCost: isSuperAdmin }),
     getDefaultSupplierId(),
   ]);
 
@@ -72,7 +75,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className={`${tableClasses} md:min-w-4xl`}>
+          <table className={`${tableClasses} ${denseTableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Reference</th>
@@ -82,7 +85,8 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
-                <th scope="col" className={headerCellClasses}>Recorded by</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Credit with supplier</th>
+                <th scope="col" className={headerCellClasses}>Payment / order</th>
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
@@ -93,7 +97,12 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                       {formatPurchaseReference(purchase.id)}
                     </Link>
                   </td>
-                  <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(purchase.purchaseDate)}</td>
+                  <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>
+                    <span>
+                      {formatIsoDate(purchase.purchaseDate)}
+                      <span className="block text-xs text-brand-brown">by {purchase.recordedBy}</span>
+                    </span>
+                  </td>
                   <td data-label="Supplier" className={cellClasses}>
                     <Link href={`/suppliers/${purchase.supplierId}`} className={rowLinkClasses}>
                       {purchase.supplierName}
@@ -103,21 +112,44 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
                   <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(purchase.totalKobo)}</td>
                   <td data-label="Paid" className={numberCellClasses}>{formatKobo(purchase.amountPaidKobo)}</td>
                   <td data-label="Due" className={amountDueCellClasses(purchase.amountDueKobo)}>
-                    <span>
-                      {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
-                      {purchase.creditKobo > 0 && (
-                        <span className="block text-xs font-medium text-status-warning">
-                          {formatKobo(purchase.creditKobo)} credit
-                        </span>
-                      )}
-                    </span>
+                    {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
                   </td>
-                  <td className={desktopOnlyCellClasses}>{purchase.recordedBy}</td>
+                  <td
+                    data-label="Credit with supplier"
+                    className={`${numberCellClasses} ${purchase.creditKobo > 0 ? "font-medium text-status-warning" : "text-brand-espresso/40"}`}
+                  >
+                    {purchase.creditKobo > 0 ? formatKobo(purchase.creditKobo) : purchase.creditClearedKobo > 0 ? "Settled" : "—"}
+                  </td>
+                  <td data-row-actions className="px-4 py-3 max-md:p-0 max-md:pt-1">
+                    <div className="flex flex-col items-start gap-2 max-md:flex-row max-md:flex-wrap max-md:items-center">
+                      {isSuperAdmin && purchase.status === "completed" && <PurchaseBalanceActions purchase={purchase} isCompact />}
+                      <Link
+                        href={`/purchases/${purchase.id}/order`}
+                        className={`font-medium whitespace-nowrap text-brand-brown underline-offset-4 ${rowLinkClasses}`}
+                      >
+                        Print order
+                      </Link>
+                    </div>
+                  </td>
                 </LinkedRow>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+
+      {totalPurchases > 0 && (
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {[
+            { label: "Total due to suppliers", value: totalDueKobo },
+            { label: "Total credit with suppliers", value: totalCreditKobo },
+          ].map((total) => (
+            <div key={total.label} className="rounded-3xl border border-brand-espresso/10 bg-surface-white p-5">
+              <dt className="font-heading text-xs tracking-[0.15em] text-brand-brown uppercase">{total.label}</dt>
+              <dd className="mt-2 font-heading text-2xl tabular-nums">{formatKobo(total.value)}</dd>
+            </div>
+          ))}
+        </dl>
       )}
 
       <PaginationNav

@@ -14,6 +14,8 @@ import {
   primaryCellClasses,
   tableBodyClasses,
   tableClasses,
+  tableFootClasses,
+  tableFootRowClasses,
   tableHeadClasses,
   tableRowClasses,
   tableWrapperClasses,
@@ -58,6 +60,9 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
     getCategoryOptions(),
   ]);
 
+  const pageCostKobo = rows.reduce((total, row) => total + row.stockQuantity * row.purchasePriceKobo, 0);
+  const pageSellingKobo = rows.reduce((total, row) => total + row.stockQuantity * row.salesPriceKobo, 0);
+
   const filterQuery = {
     ...(search && { q: search }),
     ...(categoryId && { category: String(categoryId) }),
@@ -73,7 +78,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           <div className="flex flex-wrap gap-3">
             <ButtonLink href="/products/price-list" variant="secondary">
               <Printer className="size-5" aria-hidden />
-              Price list
+              Print price list
             </ButtonLink>
             <ButtonLink href="/products/new">
               <Plus className="size-5" aria-hidden />
@@ -137,13 +142,16 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Product</th>
-                <th scope="col" className={headerCellClasses}>Code</th>
                 <th scope="col" className={headerCellClasses}>Category</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>In stock</th>
                 {canSeeCost && (
                   <th scope="col" className={`${headerCellClasses} text-right`}>Cost price</th>
                 )}
                 <th scope="col" className={`${headerCellClasses} text-right`}>Selling price</th>
+                {canSeeCost && (
+                  <th scope="col" className={`${headerCellClasses} text-right`}>Stock cost total</th>
+                )}
+                <th scope="col" className={`${headerCellClasses} text-right`}>Stock selling total</th>
                 <th scope="col" className={headerCellClasses}>Status</th>
               </tr>
             </thead>
@@ -156,12 +164,14 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                       className="flex items-center gap-3 rounded-md font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
                     >
                       <ProductThumbnail productId={product.id} pictureUpdatedAt={product.pictureUpdatedAt} size="small" />
-                      {product.name}
+                      <span>
+                        {product.name}
+                        <span className="block text-xs font-normal whitespace-nowrap text-brand-brown">
+                          {formatProductCode(product.id)}
+                          {product.feedCode && ` · ${product.feedCode}`}
+                        </span>
+                      </span>
                     </Link>
-                  </td>
-                  <td data-label="Code" className={`${cellClasses} whitespace-nowrap text-brand-brown`}>
-                    {formatProductCode(product.id)}
-                    {product.feedCode && ` · ${product.feedCode}`}
                   </td>
                   <td data-label="Category" className={cellClasses}>{product.categoryName ?? "—"}</td>
                   <td data-label="In stock" className={numberCellClasses}>
@@ -171,6 +181,14 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                     <td data-label="Cost price" className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
                   )}
                   <td data-label="Selling price" className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
+                  {canSeeCost && (
+                    <td data-label="Stock cost total" className={numberCellClasses}>
+                      {formatKobo(product.stockQuantity * product.purchasePriceKobo)}
+                    </td>
+                  )}
+                  <td data-label="Stock selling total" className={numberCellClasses}>
+                    {formatKobo(product.stockQuantity * product.salesPriceKobo)}
+                  </td>
                   <td data-label="Status" className={cellClasses}>
                     <StockStatusBadge
                       stockQuantity={product.stockQuantity}
@@ -180,6 +198,22 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                 </tr>
               ))}
             </tbody>
+            <tfoot className={tableFootClasses}>
+              <tr className={`${tableFootRowClasses} max-md:flex-wrap font-medium`}>
+                <th scope="row" colSpan={canSeeCost ? 5 : 4} className="px-4 py-3 font-medium max-md:w-full max-md:pb-1">
+                  Page total ({rows.length} {rows.length === 1 ? "product" : "products"})
+                </th>
+                {canSeeCost && (
+                  <td data-label="Stock cost total" className={`${numberCellClasses} max-md:w-full max-md:px-4 max-md:py-1`}>
+                    {formatKobo(pageCostKobo)}
+                  </td>
+                )}
+                <td data-label="Stock selling total" className={`${numberCellClasses} max-md:w-full max-md:px-4 max-md:py-1`}>
+                  {formatKobo(pageSellingKobo)}
+                </td>
+                <td className="max-md:hidden" />
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}

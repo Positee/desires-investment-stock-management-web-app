@@ -24,9 +24,9 @@ import { formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { CustomerTypeBadge } from "../customer-type-badge";
 import { ArchiveButton } from "../../archive-button";
-import { ReasonDialogButton } from "../../balance-dialogs";
-import { setCustomerArchived, writeOffCustomerBalance } from "../actions";
+import { setCustomerArchived } from "../actions";
 import { getCustomer, getCustomerWriteOffs, getRecentCustomerSales } from "../queries";
+import { WriteOffBalanceButton } from "../write-off-balance-button";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -88,14 +88,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <Pencil className="size-5" aria-hidden />
             Edit
           </ButtonLink>
-          {isSuperAdmin && customer.outstandingKobo > 0 && (
-            <ReasonDialogButton
-              title="Write off balance"
-              description={`Write off the ${formatKobo(customer.outstandingKobo)} ${customer.name} owes. They will owe ₦0.00, and their sales stay in the history. Only do this if the money won't be collected. If they have paid, record the payment on the sale instead.`}
-              reasonHint="For example: the business closed, or agreed with the managing director."
-              submit={writeOffCustomerBalance.bind(null, customer.id, customer.outstandingKobo)}
-            />
-          )}
+          {isSuperAdmin && customer.outstandingKobo > 0 && <WriteOffBalanceButton customer={customer} />}
           {isSuperAdmin && (
             <ArchiveButton
               name={customer.name}

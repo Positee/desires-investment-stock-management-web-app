@@ -66,7 +66,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             {!isArchived && (
               <ButtonLink href={`/products/${product.id}/edit`} variant="secondary">
                 <Pencil className="size-5" aria-hidden />
-                Edit
+                Edit product & prices
               </ButtonLink>
             )}
             <ArchiveButton

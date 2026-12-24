@@ -21,10 +21,9 @@ import { formatBasisPoints, formatKobo } from "@/lib/money";
 import { formatProductCode, formatQuantity } from "@/lib/products";
 import { formatReceiptNumber, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
-import { RecordPaymentButton, ReasonDialogButton } from "../../balance-dialogs";
 import { BalanceHistory } from "../../balance-history";
-import { clearSaleCredit, recordSalePayment } from "../actions";
 import { getSale, getSaleBalanceEntries } from "../queries";
+import { SaleBalanceActions } from "../sale-balance-actions";
 
 export const metadata: Metadata = { title: "Sale" };
 
@@ -76,21 +75,7 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          {canChangeBalance && sale.amountDueKobo > 0 && (
-            <RecordPaymentButton
-              amountDueKobo={sale.amountDueKobo}
-              creditLabel="Credit owed to customer"
-              recordPayment={recordSalePayment.bind(null, sale.id)}
-            />
-          )}
-          {canChangeBalance && sale.creditKobo > 0 && (
-            <ReasonDialogButton
-              title="Clear credit"
-              description={`Clear the ${formatKobo(sale.creditKobo)} owed to ${sale.customerName}. Do this once the money has been returned or used. The sale stays in the history.`}
-              reasonHint="For example: refunded in cash, or used on another sale."
-              submit={clearSaleCredit.bind(null, sale.id, sale.creditKobo)}
-            />
-          )}
+          {canChangeBalance && <SaleBalanceActions sale={sale} />}
           <ButtonLink href={`/sales/${sale.id}/receipt`} variant="secondary">
             <Printer className="size-5" aria-hidden />
             Receipt

@@ -38,9 +38,9 @@ export default async function PurchasesReportPage({ searchParams }: PageProps<"/
       stats={[
         { label: "Purchases", value: rows.length.toLocaleString("en-NG") },
         { label: "Transport", value: formatKobo(summary.transportKobo) },
-        { label: "Total", value: formatKobo(summary.totalKobo) },
+        { label: "Purchase total", value: formatKobo(summary.totalKobo) },
         { label: "Paid", value: formatKobo(summary.amountPaidKobo) },
-        { label: "Due", value: formatKobo(summary.amountDueKobo) },
+        { label: "Outstanding", value: formatKobo(summary.amountDueKobo) },
         ...(summary.creditKobo > 0 ? [{ label: "Credit", value: formatKobo(summary.creditKobo) }] : []),
         ...(summary.creditClearedKobo > 0
           ? [{ label: "Credit settled", value: formatKobo(summary.creditClearedKobo) }]
@@ -52,7 +52,8 @@ export default async function PurchasesReportPage({ searchParams }: PageProps<"/
           <th scope="col" className={headerCellClasses}>Purchase</th>
           <th scope="col" className={headerCellClasses}>Date</th>
           <th scope="col" className={headerCellClasses}>Supplier</th>
-          <th scope="col" className={headerCellClasses}>Items</th>
+          <th scope="col" className={`${headerCellClasses} text-right`}>Items</th>
+          <th scope="col" className={headerCellClasses}>Items bought</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Transport</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
@@ -63,7 +64,7 @@ export default async function PurchasesReportPage({ searchParams }: PageProps<"/
         {rows.map((row) => (
           <tr key={row.id} className={tableRowClasses}>
             <td className={primaryCellClasses}>
-              <Link href={`/purchases/${row.id}`} className={`font-medium ${rowLinkClasses}`}>
+              <Link href={`/purchases/${row.id}`} className={`font-medium whitespace-nowrap ${rowLinkClasses}`}>
                 {formatPurchaseReference(row.id)}
               </Link>
             </td>
@@ -74,7 +75,8 @@ export default async function PurchasesReportPage({ searchParams }: PageProps<"/
               </span>
             </td>
             <td data-label="Supplier" className={cellClasses}>{row.supplierName}</td>
-            <td data-label="Items" className={`${cellClasses} md:min-w-36 max-md:text-right`}>{row.itemsList}</td>
+            <td data-label="Items" className={numberCellClasses}>{row.itemCount}</td>
+            <td data-label="Items bought" className={`${cellClasses} md:min-w-36 max-md:text-right`}>{row.itemsList}</td>
             <td data-label="Transport" className={numberCellClasses}>{formatKobo(row.transportKobo)}</td>
             <td data-label="Total" className={numberCellClasses}>{formatKobo(row.totalKobo)}</td>
             <td data-label="Paid" className={numberCellClasses}>{formatKobo(row.amountPaidKobo)}</td>

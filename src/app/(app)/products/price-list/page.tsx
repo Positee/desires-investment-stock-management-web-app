@@ -48,7 +48,7 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
   const effectiveDate = (typeof effective === "string" && parseIsoDate(effective)) || businessToday();
   const defaultSupplierId = currentUser.role === ROLES.superAdmin ? await getDefaultSupplierId() : null;
   const supplier = defaultSupplierId === null ? null : await getSupplier(defaultSupplierId);
-  const isSupplierList = Boolean(supplier) && list === "supplier";
+  const isSupplierList = Boolean(supplier) && list !== "selling";
   const { products, company, logoUrl } =
     supplier && isSupplierList
       ? {
@@ -62,6 +62,12 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
   const sharedPackageType = products.every((product) => product.packageType === firstProduct.packageType)
     ? firstProduct?.packageType
     : undefined;
+  const sharedUnit = isSupplierList && sharedPackageType === "bag" ? "25kg/bag" : `per ${sharedPackageType}`;
+  const supplierOption = supplier && {
+    label: `${supplier.name} factory prices`,
+    href: `/products/price-list?effective=${effectiveDate}`,
+    isCurrent: isSupplierList,
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,24 +84,24 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
 
       <Form action="/products/price-list" className="flex flex-wrap items-start gap-3 print:hidden">
         <TextField id="price-list-effective" name="effective" label="Effective from" type="date" defaultValue={effectiveDate} />
-        {isSupplierList && <input type="hidden" name="list" value="supplier" />}
+        {supplier && !isSupplierList && <input type="hidden" name="list" value="selling" />}
         <Button type="submit" variant="secondary" className="h-14">
           Update date
         </Button>
       </Form>
 
-      {supplier && (
+      {supplierOption && (
         <div className="flex flex-col gap-2 print:hidden">
           <nav
             aria-label="Price list"
             className="flex flex-wrap self-start rounded-3xl border border-brand-espresso/20 p-1"
           >
             {[
-              { label: "Your selling prices", href: `/products/price-list?effective=${effectiveDate}`, isCurrent: !isSupplierList },
+              supplierOption,
               {
-                label: `${supplier.name} factory prices`,
-                href: `/products/price-list?effective=${effectiveDate}&list=supplier`,
-                isCurrent: isSupplierList,
+                label: "Your selling prices",
+                href: `/products/price-list?effective=${effectiveDate}&list=selling`,
+                isCurrent: !isSupplierList,
               },
             ].map((option) => (
               <Link
@@ -111,7 +117,7 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
           </nav>
           {isSupplierList && (
             <p role="note" className="text-sm text-status-warning">
-              These are the cost prices you pay {supplier.name}. Switch to your selling prices before printing a list for
+              These are the cost prices you pay {company.companyName}. Switch to your selling prices before printing a list for
               customers.
             </p>
           )}
@@ -132,7 +138,7 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
                 <th scope="col" className={`${documentCellClasses} text-center`}>FEED CODE</th>
                 <th scope="col" className={`${documentNumberCellClasses} uppercase`}>
                   New price (₦)
-                  {sharedPackageType && <span className="block">per {sharedPackageType}</span>}
+                  {sharedPackageType && <span className="block">{sharedUnit}</span>}
                 </th>
               </tr>
             </thead>
@@ -155,9 +161,7 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
         </div>
         {products.length === 0 && (
           <p className="mt-4 text-center">
-            {isSupplierList
-              ? `No products are linked to ${company.companyName} yet. Add them on the supplier's page, or record a purchase.`
-              : "There are no active products to list."}
+            There are no active products to list.
           </p>
         )}
         <ol className="mt-4 flex list-decimal flex-col gap-1.5 pl-5">

@@ -24,9 +24,13 @@ import { TextField } from "@/components/ui/text-field";
 import { CUSTOMER_TYPE_LABELS, CUSTOMER_TYPES } from "@/lib/customers";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
+import { ArchiveButton } from "../archive-button";
+import { setCustomerArchived } from "./actions";
 import { CustomerTypeBadge } from "./customer-type-badge";
 import { CUSTOMERS_PAGE_SIZE, getCustomersPage } from "./queries";
+import { WriteOffBalanceButton } from "./write-off-balance-button";
 
 export const metadata: Metadata = { title: "Customers" };
 
@@ -37,7 +41,7 @@ function readParam(value: string | string[] | undefined) {
 }
 
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
-  await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const params = await searchParams;
 
   const search = readParam(params.q);
@@ -125,6 +129,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total bought</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Owes</th>
                 <th scope="col" className={headerCellClasses}>Last sale</th>
+                {isSuperAdmin && <th scope="col" className={headerCellClasses}>Actions</th>}
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
@@ -145,9 +150,9 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                     <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>
                       <span>
                         {customer.phone ?? "—"}
-                        {customer.additionalPhones.length > 0 && (
-                          <span className="block text-xs text-brand-brown">+{customer.additionalPhones.length} more</span>
-                        )}
+                        {customer.additionalPhones.map((phone) => (
+                          <span key={phone} className="block">{phone}</span>
+                        ))}
                       </span>
                     </td>
                     <td data-label="Sales" className={numberCellClasses}>{customer.saleCount}</td>
@@ -166,6 +171,20 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                     <td data-label="Last sale" className={`${cellClasses} whitespace-nowrap`}>
                       {customer.lastSaleDate ? formatIsoDate(customer.lastSaleDate) : "Never"}
                     </td>
+                    {isSuperAdmin && (
+                      <td data-row-actions className="px-4 py-3 max-md:p-0 max-md:pt-1">
+                        <div className="flex flex-col items-start gap-2 max-md:flex-row max-md:flex-wrap">
+                          {customer.outstandingKobo > 0 && <WriteOffBalanceButton customer={customer} isCompact />}
+                          <ArchiveButton
+                            name={customer.name}
+                            isArchived={isArchived}
+                            usedIn="sales"
+                            isCompact
+                            setArchived={setCustomerArchived.bind(null, customer.id)}
+                          />
+                        </div>
+                      </td>
+                    )}
                   </LinkedRow>
                 );
               })}

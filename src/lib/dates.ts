@@ -34,6 +34,13 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-NG", {
   hour12: true,
 });
 
+const timeFormatter = new Intl.DateTimeFormat("en-NG", {
+  timeZone: BUSINESS_TIME_ZONE,
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
 export function toBusinessDate(moment: Date) {
   return isoDateFormatter.format(moment);
 }
@@ -56,6 +63,10 @@ export function formatNumericDate(isoDate: string) {
 
 export function formatBusinessDateTime(moment: Date) {
   return dateTimeFormatter.format(moment);
+}
+
+export function formatBusinessTime(moment: Date) {
+  return timeFormatter.format(moment);
 }
 
 export function parseIsoDate(text: string) {

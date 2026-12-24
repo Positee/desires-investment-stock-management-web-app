@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, between, eq, isNull, sql, sum } from "drizzle-orm";
+import { and, asc, between, count, eq, isNull, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, products, purchaseItems, purchases, saleItems, sales, suppliers } from "@/db/schema";
 import { summariseProfit, type ReportRange } from "@/lib/reports";
@@ -47,6 +47,7 @@ export async function getSalesReport({ from, to }: ReportRange) {
       saleDate: sales.saleDate,
       customerName: customers.name,
       createdAt: sales.createdAt,
+      itemCount: count(saleItems.id),
       itemsList: itemsList(saleItems),
       transportKobo: sales.transportKobo,
       totalKobo: sales.totalKobo,
@@ -73,6 +74,7 @@ export async function getPurchasesReport({ from, to }: ReportRange) {
       purchaseDate: purchases.purchaseDate,
       supplierName: suppliers.name,
       createdAt: purchases.createdAt,
+      itemCount: count(purchaseItems.id),
       itemsList: itemsList(purchaseItems),
       transportKobo: purchases.transportKobo,
       totalKobo: purchases.totalKobo,

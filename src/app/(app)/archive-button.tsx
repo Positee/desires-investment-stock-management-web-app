@@ -9,10 +9,11 @@ type ArchiveButtonProps = {
   name: string;
   isArchived: boolean;
   usedIn: string;
+  isCompact?: boolean;
   setArchived: (archive: boolean) => Promise<ActionResult<null>>;
 };
 
-export function ArchiveButton({ name, isArchived, usedIn, setArchived }: ArchiveButtonProps) {
+export function ArchiveButton({ name, isArchived, usedIn, isCompact, setArchived }: ArchiveButtonProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,8 +39,13 @@ export function ArchiveButton({ name, isArchived, usedIn, setArchived }: Archive
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button variant="secondary" onClick={toggleArchived} disabled={isSaving}>
-        <Icon className="size-5" aria-hidden />
+      <Button
+        variant="secondary"
+        size={isCompact ? "small" : "regular"}
+        onClick={toggleArchived}
+        disabled={isSaving}
+      >
+        <Icon className={isCompact ? "size-4" : "size-5"} aria-hidden />
         {isArchived ? "Restore" : "Archive"}
       </Button>
       {error && (

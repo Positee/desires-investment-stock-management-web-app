@@ -21,10 +21,9 @@ import { formatKobo } from "@/lib/money";
 import { formatProductCode, formatQuantity } from "@/lib/products";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
-import { RecordPaymentButton, ReasonDialogButton } from "../../balance-dialogs";
 import { BalanceHistory } from "../../balance-history";
-import { clearPurchaseCredit, recordPurchasePayment } from "../actions";
 import { getPurchase, getPurchaseBalanceEntries } from "../queries";
+import { PurchaseBalanceActions } from "../purchase-balance-actions";
 
 export const metadata: Metadata = { title: "Purchase" };
 
@@ -74,21 +73,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          {canChangeBalance && purchase.amountDueKobo > 0 && (
-            <RecordPaymentButton
-              amountDueKobo={purchase.amountDueKobo}
-              creditLabel="Credit with supplier"
-              recordPayment={recordPurchasePayment.bind(null, purchase.id)}
-            />
-          )}
-          {canChangeBalance && purchase.creditKobo > 0 && (
-            <ReasonDialogButton
-              title="Clear credit"
-              description={`Clear the ${formatKobo(purchase.creditKobo)} held by ${purchase.supplierName}. Do this once the money has been returned to you or used. The purchase stays in the history.`}
-              reasonHint="For example: refunded by transfer, or used on another purchase."
-              submit={clearPurchaseCredit.bind(null, purchase.id, purchase.creditKobo)}
-            />
-          )}
+          {canChangeBalance && <PurchaseBalanceActions purchase={purchase} />}
           <ButtonLink href={`/purchases/${purchase.id}/order`} variant="secondary">
             <Printer className="size-5" aria-hidden />
             Purchase order

@@ -119,6 +119,8 @@ export async function getSuppliersPage({ search, isArchived, page }: SuppliersPa
         description: suppliers.description,
         phone: suppliers.phone,
         email: suppliers.email,
+        address: suppliers.address,
+        logoUpdatedAt: supplierLogos.updatedAt,
         contactCount: contactCounts.contactCount,
         productCount: productCounts.productCount,
         totalSuppliedKobo: supplierPurchases.totalSuppliedKobo,
@@ -129,6 +131,7 @@ export async function getSuppliersPage({ search, isArchived, page }: SuppliersPa
         lastPurchaseDate: supplierPurchases.lastPurchaseDate,
       })
       .from(suppliers)
+      .leftJoin(supplierLogos, eq(supplierLogos.supplierId, suppliers.id))
       .leftJoin(supplierPurchases, eq(supplierPurchases.supplierId, suppliers.id))
       .leftJoin(contactCounts, eq(contactCounts.supplierId, suppliers.id))
       .leftJoin(productCounts, eq(productCounts.supplierId, suppliers.id))

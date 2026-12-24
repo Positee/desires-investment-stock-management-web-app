@@ -22,7 +22,7 @@ type ProductsPageFilters = {
   page: number;
 };
 
-export function getProductOptions() {
+export function getProductOptions({ includeCost = false } = {}) {
   return db
     .select({
       id: products.id,
@@ -30,6 +30,7 @@ export function getProductOptions() {
       packageType: products.packageType,
       salesPriceKobo: products.salesPriceKobo,
       stockQuantity: products.stockQuantity,
+      ...(includeCost && { purchasePriceKobo: products.purchasePriceKobo }),
     })
     .from(products)
     .where(isNull(products.archivedAt))
@@ -73,7 +74,12 @@ export function getPriceList() {
     .orderBy(asc(products.name));
 }
 
-export function getSupplierPriceList(supplierId: number) {
+export async function getSupplierPriceList(supplierId: number) {
+  const [linkedProduct] = await db
+    .select({ productId: supplierProducts.productId })
+    .from(supplierProducts)
+    .where(eq(supplierProducts.supplierId, supplierId))
+    .limit(1);
   const offered = db
     .select({ productId: supplierProducts.productId })
     .from(supplierProducts)
@@ -92,7 +98,12 @@ export function getSupplierPriceList(supplierId: number) {
       priceKobo: products.purchasePriceKobo,
     })
     .from(products)
-    .where(and(isNull(products.archivedAt), or(inArray(products.id, offered), inArray(products.id, bought))))
+    .where(
+      and(
+        isNull(products.archivedAt),
+        linkedProduct ? or(inArray(products.id, offered), inArray(products.id, bought)) : undefined,
+      ),
+    )
     .orderBy(asc(products.feedCode), asc(products.name));
 }
 

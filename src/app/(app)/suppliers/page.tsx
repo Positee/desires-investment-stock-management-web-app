@@ -23,7 +23,10 @@ import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
+import { ArchiveButton } from "../archive-button";
+import { setSupplierArchived } from "./actions";
 import { getSuppliersPage, SUPPLIERS_PAGE_SIZE } from "./queries";
 
 export const metadata: Metadata = { title: "Suppliers" };
@@ -35,7 +38,7 @@ function readParam(value: string | string[] | undefined) {
 }
 
 export default async function SuppliersPage({ searchParams }: PageProps<"/suppliers">) {
-  await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const params = await searchParams;
 
   const search = readParam(params.q);
@@ -106,6 +109,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total supplied</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>You owe</th>
                 <th scope="col" className={headerCellClasses}>Last purchase</th>
+                {isSuperAdmin && <th scope="col" className={headerCellClasses}>Actions</th>}
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
@@ -118,8 +122,14 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                     {supplier.description && (
                       <p className="line-clamp-2 text-sm text-brand-brown">{supplier.description}</p>
                     )}
+                    {supplier.address && <p className="line-clamp-2 text-xs text-brand-brown">{supplier.address}</p>}
                   </td>
-                  <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>{supplier.phone ?? "—"}</td>
+                  <td data-label="Phone" className={`${cellClasses} whitespace-nowrap`}>
+                    <span>
+                      {supplier.phone ?? "—"}
+                      {supplier.email && <span className="block text-xs text-brand-brown">{supplier.email}</span>}
+                    </span>
+                  </td>
                   <td data-label="Contacts" className={numberCellClasses}>{supplier.contactCount}</td>
                   <td data-label="Products" className={numberCellClasses}>{supplier.productCount}</td>
                   <td data-label="Total supplied" className={numberCellClasses}>
@@ -136,8 +146,27 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                     </span>
                   </td>
                   <td data-label="Last purchase" className={`${cellClasses} whitespace-nowrap`}>
-                    {supplier.lastPurchaseDate ? formatIsoDate(supplier.lastPurchaseDate) : "Never"}
+                    <span>
+                      {supplier.lastPurchaseDate ? formatIsoDate(supplier.lastPurchaseDate) : "Never"}
+                      {supplier.purchaseCount > 0 && (
+                        <span className="block text-xs text-brand-brown">
+                          {supplier.purchaseCount.toLocaleString("en-NG")}{" "}
+                          {supplier.purchaseCount === 1 ? "purchase" : "purchases"}
+                        </span>
+                      )}
+                    </span>
                   </td>
+                  {isSuperAdmin && (
+                    <td data-row-actions className="px-4 py-3 max-md:p-0 max-md:pt-1">
+                      <ArchiveButton
+                        name={supplier.name}
+                        isArchived={isArchived}
+                        usedIn="purchases"
+                        isCompact
+                        setArchived={setSupplierArchived.bind(null, supplier.id)}
+                      />
+                    </td>
+                  )}
                 </LinkedRow>
               ))}
             </tbody>

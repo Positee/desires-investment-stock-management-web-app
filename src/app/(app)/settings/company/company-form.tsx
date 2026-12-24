@@ -45,7 +45,7 @@ export function CompanyForm({ details }: { details: CompanyDetails }) {
     <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
       <fieldset
         disabled={isSaving}
-        aria-label="Company details"
+        aria-label="Receipt details"
         className="grid gap-6 rounded-3xl border border-brand-espresso/10 bg-surface-white p-6 [--field-surface:var(--color-surface-white)] sm:grid-cols-2 sm:p-8"
       >
         <TextField
@@ -123,7 +123,7 @@ export function CompanyForm({ details }: { details: CompanyDetails }) {
 
       <Button type="submit" disabled={isSaving} className="self-start sm:self-end">
         {isSaving ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Save className="size-5" aria-hidden />}
-        {isSaving ? "Saving…" : "Save company details"}
+        {isSaving ? "Saving…" : "Save receipt details"}
       </Button>
     </form>
   );

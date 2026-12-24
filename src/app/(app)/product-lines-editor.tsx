@@ -38,12 +38,18 @@ export function withCreatedProducts(products: ProductOption[], createdProducts: 
   );
 }
 
-export function describeProduct(product: ProductOption) {
+export type LinePrice = "selling" | "cost";
+
+export function describeProduct(product: ProductOption, linePrice: LinePrice = "selling") {
   const stock =
     product.stockQuantity === 0
       ? "Out of stock"
       : `${formatQuantity(product.stockQuantity, product.packageType)} in stock`;
-  return `${formatKobo(product.salesPriceKobo)} per ${product.packageType} · ${stock}`;
+  const price =
+    linePrice === "cost" && product.purchasePriceKobo !== undefined
+      ? `Cost price ${formatKobo(product.purchasePriceKobo)}`
+      : formatKobo(product.salesPriceKobo);
+  return `${price} per ${product.packageType} · ${stock}`;
 }
 
 type ProductLinesEditorProps = {
@@ -56,6 +62,7 @@ type ProductLinesEditorProps = {
   serverErrors: FieldErrors;
   findQuantityProblem?: (product: ProductOption, quantity: string) => string | undefined;
   newProductNote?: string;
+  linePrice?: LinePrice;
 };
 
 export function ProductLinesEditor({
@@ -68,6 +75,7 @@ export function ProductLinesEditor({
   serverErrors,
   findQuantityProblem,
   newProductNote,
+  linePrice,
 }: ProductLinesEditorProps) {
   const [addingProductForLine, setAddingProductForLine] = useState<string | null>(null);
   const productsById = new Map(products.map((product) => [product.id, product]));
@@ -103,14 +111,14 @@ export function ProductLinesEditor({
                   .map((option) => ({
                     value: option.id,
                     label: option.name,
-                    description: describeProduct(option),
+                    description: describeProduct(option, linePrice),
                   }))}
                 selectedValue={line.productId}
                 onSelect={(productId) => updateLine(line.key, { productId })}
                 createLabel="Add new product"
                 onCreate={() => setAddingProductForLine(line.key)}
                 error={serverErrors[`items.${index}.productId`]}
-                hint={product ? describeProduct(product) : undefined}
+                hint={product ? describeProduct(product, linePrice) : undefined}
               />
               <TextField
                 id={`${idPrefix}-line-${line.key}-quantity`}

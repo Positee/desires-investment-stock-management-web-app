@@ -10,7 +10,7 @@ import { withoutFieldErrors, type FieldErrors } from "@/lib/action-result";
 import { splitBalance } from "@/lib/balances";
 import { businessToday } from "@/lib/dates";
 import { formatKobo, formatNairaInput, parseNairaToKobo } from "@/lib/money";
-import { calculatePurchaseTotals } from "@/lib/purchases";
+import { calculatePurchaseTotals, sumCostPrices } from "@/lib/purchases";
 import { NewContactPanel } from "../new-contact-panel";
 import {
   createLineDraft,
@@ -52,7 +52,7 @@ export function NewPurchaseForm({
   const [isAddingSupplier, setIsAddingSupplier] = useState(false);
   const [purchaseDate, setPurchaseDate] = useState(businessToday);
   const [lines, setLines] = useState<ProductLineDraft[]>(() => [createLineDraft(FIRST_LINE_KEY)]);
-  const [productsTotal, setProductsTotal] = useState("");
+  const [typedProductsTotal, setTypedProductsTotal] = useState<string | null>(null);
   const [transportRate, setTransportRate] = useState<string | null>(null);
   const [amountPaid, setAmountPaid] = useState("");
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
@@ -64,7 +64,7 @@ export function NewPurchaseForm({
     supplierId !== defaultSupplierId ||
     isAddingSupplier ||
     lines.some((line) => line.productId !== null) ||
-    productsTotal.trim() !== "" ||
+    Boolean(typedProductsTotal?.trim()) ||
     transportRate !== null ||
     amountPaid.trim() !== "";
 
@@ -86,6 +86,15 @@ export function NewPurchaseForm({
   };
 
   const productOptions = withCreatedProducts(initialProducts, createdProducts);
+  const costByProductId = new Map(productOptions.map((product) => [product.id, product.purchasePriceKobo]));
+  const costTotalKobo = sumCostPrices(
+    lines.flatMap((line) =>
+      line.productId === null
+        ? []
+        : [{ quantity: Number(line.quantity), purchasePriceKobo: costByProductId.get(line.productId) }],
+    ),
+  );
+  const productsTotal = typedProductsTotal ?? (costTotalKobo === null ? "" : formatNairaInput(costTotalKobo));
   const productsTotalKobo = productsTotal.trim() ? parseNairaToKobo(productsTotal) : null;
   const totals = calculatePurchaseTotals({
     productsTotalKobo: productsTotalKobo ?? 0,
@@ -202,6 +211,7 @@ export function NewPurchaseForm({
           products={productOptions}
           onProductCreated={(created) => setCreatedProducts((current) => [...current, created])}
           serverErrors={serverErrors}
+          linePrice="cost"
           newProductNote="The quantity you record here becomes its first stock."
         />
 
@@ -227,11 +237,28 @@ export function NewPurchaseForm({
               label="Products total"
               value={productsTotal}
               onValueChange={(value) => {
-                setProductsTotal(value);
+                setTypedProductsTotal(value);
                 clearErrors("productsTotal", "amountPaid");
               }}
               error={productsTotalError}
-              hint="What the supplier charged for the products above, without transport."
+              hint={
+                costTotalKobo === null ? (
+                  "What the supplier charged for the products above, without transport."
+                ) : typedProductsTotal === null ? (
+                  "Worked out from cost prices. Change it if the supplier charged a different amount."
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypedProductsTotal(null);
+                      clearErrors("productsTotal", "amountPaid");
+                    }}
+                    className="font-medium text-brand-brown underline-offset-4 hover:underline"
+                  >
+                    Use cost prices ({formatKobo(costTotalKobo)})
+                  </button>
+                )
+              }
             />
             <MoneyField
               id="purchase-amount-paid"

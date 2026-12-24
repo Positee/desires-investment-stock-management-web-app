@@ -13,7 +13,7 @@ export function LinkedRow({ href, children }: LinkedRowProps) {
   const router = useRouter();
 
   function openRecord(event: MouseEvent<HTMLTableRowElement>) {
-    if (event.target instanceof Element && event.target.closest("a, button")) return;
+    if (event.target instanceof Element && event.target.closest("a, button, dialog, [data-row-actions]")) return;
     if (window.getSelection()?.toString()) return;
     router.push(href);
   }

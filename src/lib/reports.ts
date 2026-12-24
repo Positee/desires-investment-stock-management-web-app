@@ -29,3 +29,7 @@ export function summariseProfit(lines: ProfitLine[], discountKobo: number) {
   }
   return { ...totals, discountKobo, profitKobo: totals.salesKobo - discountKobo - totals.costKobo };
 }
+
+export function formatMargin(profitKobo: number, salesKobo: number) {
+  return salesKobo > 0 ? `${((profitKobo / salesKobo) * 100).toFixed(1)}%` : "—";
+}

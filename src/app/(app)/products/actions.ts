@@ -78,6 +78,7 @@ export type ProductOption = {
   packageType: PackageType;
   salesPriceKobo: number;
   stockQuantity: number;
+  purchasePriceKobo?: number;
 };
 
 export type CategoryOption = { id: number; name: string };
@@ -148,7 +149,10 @@ export async function createProduct(
       return created;
     });
 
-    return { ok: true, data: product };
+    return {
+      ok: true,
+      data: currentUser.role === ROLES.superAdmin ? { ...product, purchasePriceKobo: purchasePrice } : product,
+    };
   } catch (error) {
     if (isUniqueViolation(error, "products_name_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { name: DUPLICATE_NAME_ERROR } };

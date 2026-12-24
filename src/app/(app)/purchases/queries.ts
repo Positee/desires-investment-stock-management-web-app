@@ -1,12 +1,12 @@
 import "server-only";
-import { asc, count, desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq, sum } from "drizzle-orm";
 import { db } from "@/db";
 import { products, purchaseBalanceEntries, purchaseItems, purchases, suppliers, user } from "@/db/schema";
 
 export const PURCHASES_PAGE_SIZE = 20;
 
 export async function getPurchasesPage(page: number) {
-  const [rows, [{ totalPurchases }]] = await Promise.all([
+  const [rows, [{ totalPurchases }], [balance]] = await Promise.all([
     db
       .select({
         id: purchases.id,
@@ -17,6 +17,8 @@ export async function getPurchasesPage(page: number) {
         amountPaidKobo: purchases.amountPaidKobo,
         amountDueKobo: purchases.amountDueKobo,
         creditKobo: purchases.creditKobo,
+        creditClearedKobo: purchases.creditClearedKobo,
+        status: purchases.status,
         recordedBy: user.name,
         itemCount: count(purchaseItems.id),
       })
@@ -29,9 +31,21 @@ export async function getPurchasesPage(page: number) {
       .limit(PURCHASES_PAGE_SIZE)
       .offset((page - 1) * PURCHASES_PAGE_SIZE),
     db.select({ totalPurchases: count() }).from(purchases),
+    db
+      .select({
+        amountDueKobo: sum(purchases.amountDueKobo).mapWith(Number),
+        creditKobo: sum(purchases.creditKobo).mapWith(Number),
+      })
+      .from(purchases)
+      .where(eq(purchases.status, "completed")),
   ]);
 
-  return { rows, totalPurchases };
+  return {
+    rows,
+    totalPurchases,
+    totalDueKobo: balance.amountDueKobo ?? 0,
+    totalCreditKobo: balance.creditKobo ?? 0,
+  };
 }
 
 export async function getPurchase(purchaseId: number) {

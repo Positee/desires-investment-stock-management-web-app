@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatePurchaseTotals, formatPurchaseReference } from "./purchases";
+import { calculatePurchaseTotals, formatPurchaseReference, sumCostPrices } from "./purchases";
 
 describe("calculatePurchaseTotals", () => {
   const lines = [{ quantity: 230 }, { quantity: 80 }, { quantity: 90 }];
@@ -13,6 +13,33 @@ describe("calculatePurchaseTotals", () => {
 
   it("leaves the products total alone when there is no transport", () => {
     expect(calculatePurchaseTotals({ productsTotalKobo: 500_000, transportRateKobo: 0, lines }).totalKobo).toBe(500_000);
+  });
+});
+
+describe("sumCostPrices", () => {
+  it("multiplies each cost price by its quantity", () => {
+    expect(
+      sumCostPrices([
+        { quantity: 10, purchasePriceKobo: 1_500_000 },
+        { quantity: 3, purchasePriceKobo: 250_050 },
+      ]),
+    ).toBe(15_750_150);
+  });
+
+  it("gives no total when a cost price is hidden or a quantity is not valid", () => {
+    expect(sumCostPrices([{ quantity: 10, purchasePriceKobo: undefined }])).toBeNull();
+    expect(
+      sumCostPrices([
+        { quantity: 10, purchasePriceKobo: 100 },
+        { quantity: Number.NaN, purchasePriceKobo: 100 },
+      ]),
+    ).toBeNull();
+    expect(sumCostPrices([{ quantity: 1.5, purchasePriceKobo: 100 }])).toBeNull();
+  });
+
+  it("gives no total when nothing is chosen or every cost price is zero", () => {
+    expect(sumCostPrices([])).toBeNull();
+    expect(sumCostPrices([{ quantity: 4, purchasePriceKobo: 0 }])).toBeNull();
   });
 });
 

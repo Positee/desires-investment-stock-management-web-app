@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessDayEnd, businessDayStart, formatLongDate, formatNumericDate, parseIsoDate } from "./dates";
+import { businessDayEnd, businessDayStart, formatBusinessTime, formatLongDate, formatNumericDate, parseIsoDate } from "./dates";
 
 describe("business days", () => {
   it("starts and ends a day at midnight in Lagos", () => {
@@ -16,6 +16,10 @@ describe("business days", () => {
 });
 
 describe("printed dates", () => {
+  it("shows the time in Lagos", () => {
+    expect(formatBusinessTime(new Date("2026-12-24T13:05:00Z"))).toMatch(/^2:05\s?pm$/i);
+  });
+
   it("writes the month in full or as numbers", () => {
     expect(formatLongDate("2026-12-14")).toBe("14 December 2026");
     expect(formatNumericDate("2026-11-28")).toBe("28/11/2026");

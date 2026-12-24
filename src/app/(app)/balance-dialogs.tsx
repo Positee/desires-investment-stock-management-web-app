@@ -45,10 +45,11 @@ function DialogForm({ onSubmit, onCancel, isSaving, error, submitLabel, children
 type RecordPaymentButtonProps = {
   amountDueKobo: number;
   creditLabel: string;
+  isCompact?: boolean;
   recordPayment: (input: PaymentInput) => Promise<ActionResult<null>>;
 };
 
-export function RecordPaymentButton({ amountDueKobo, creditLabel, recordPayment }: RecordPaymentButtonProps) {
+export function RecordPaymentButton({ amountDueKobo, creditLabel, isCompact, recordPayment }: RecordPaymentButtonProps) {
   const router = useRouter();
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
@@ -102,8 +103,8 @@ export function RecordPaymentButton({ amountDueKobo, creditLabel, recordPayment 
 
   return (
     <>
-      <Button onClick={open}>
-        <Banknote className="size-5" aria-hidden />
+      <Button onClick={open} size={isCompact ? "small" : "regular"}>
+        {!isCompact && <Banknote className="size-5" aria-hidden />}
         Record payment
       </Button>
       <Modal title="Record payment" isOpen={idempotencyKey !== null} onClose={close}>
@@ -162,10 +163,11 @@ type ReasonDialogButtonProps = {
   title: string;
   description: string;
   reasonHint: string;
+  isCompact?: boolean;
   submit: (reason: string) => Promise<ActionResult<null>>;
 };
 
-export function ReasonDialogButton({ title, description, reasonHint, submit }: ReasonDialogButtonProps) {
+export function ReasonDialogButton({ title, description, reasonHint, isCompact, submit }: ReasonDialogButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -202,7 +204,7 @@ export function ReasonDialogButton({ title, description, reasonHint, submit }: R
 
   return (
     <>
-      <Button variant="secondary" onClick={open}>
+      <Button variant="secondary" size={isCompact ? "small" : "regular"} onClick={open}>
         {title}
       </Button>
       <Modal title={title} isOpen={isOpen} onClose={close}>

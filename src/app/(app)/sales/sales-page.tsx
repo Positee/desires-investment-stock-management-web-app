@@ -8,6 +8,7 @@ import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
 import {
   amountDueCellClasses,
   cellClasses,
+  denseTableClasses,
   desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
@@ -20,19 +21,21 @@ import {
 } from "@/components/ui/table-styles";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
+import { ROLES } from "@/lib/permissions";
 import { formatReceiptNumber, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getCustomerOptions } from "../customers/queries";
 import { getProductOptions } from "../products/queries";
 import { NewSaleDialog } from "./new-sale-dialog";
 import { getSalesPage, SALES_PAGE_SIZE } from "./queries";
+import { SaleBalanceActions } from "./sale-balance-actions";
 
 type SalesPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export async function SalesPage({ searchParams }: SalesPageProps) {
-  await getCurrentUser();
+  const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const page = parsePageParam((await searchParams).page);
 
   const [{ rows, totalSales }, customers, products] = await Promise.all([
@@ -70,7 +73,7 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className={`${tableClasses} md:min-w-4xl`}>
+          <table className={`${tableClasses} ${denseTableClasses} md:min-w-4xl`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Sale</th>
@@ -80,7 +83,8 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
-                <th scope="col" className={headerCellClasses}>Recorded by</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Credit owed</th>
+                <th scope="col" className={headerCellClasses}>Payment / receipt</th>
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
@@ -94,7 +98,12 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
                       {formatReceiptNumber(sale.saleDate, sale.dailySequence)}
                     </span>
                   </td>
-                  <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(sale.saleDate)}</td>
+                  <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>
+                    <span>
+                      {formatIsoDate(sale.saleDate)}
+                      <span className="block text-xs text-brand-brown">by {sale.recordedBy}</span>
+                    </span>
+                  </td>
                   <td data-label="Customer" className={cellClasses}>
                     <Link
                       href={`/customers/${sale.customerId}`}
@@ -107,16 +116,25 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
                   <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
                   <td data-label="Paid" className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
                   <td data-label="Due" className={amountDueCellClasses(sale.amountDueKobo)}>
-                    <span>
-                      {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
-                      {sale.creditKobo > 0 && (
-                        <span className="block text-xs font-medium text-status-warning">
-                          {formatKobo(sale.creditKobo)} credit
-                        </span>
-                      )}
-                    </span>
+                    {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
                   </td>
-                  <td className={desktopOnlyCellClasses}>{sale.recordedBy}</td>
+                  <td
+                    data-label="Credit owed"
+                    className={`${numberCellClasses} ${sale.creditKobo > 0 ? "font-medium text-status-warning" : "text-brand-espresso/40"}`}
+                  >
+                    {sale.creditKobo > 0 ? formatKobo(sale.creditKobo) : sale.creditClearedKobo > 0 ? "Settled" : "—"}
+                  </td>
+                  <td data-row-actions className="px-4 py-3 max-md:p-0 max-md:pt-1">
+                    <div className="flex flex-col items-start gap-2 max-md:flex-row max-md:flex-wrap max-md:items-center">
+                      {isSuperAdmin && sale.status === "completed" && <SaleBalanceActions sale={sale} isCompact />}
+                      <Link
+                        href={`/sales/${sale.id}/receipt`}
+                        className={`font-medium whitespace-nowrap text-brand-brown underline-offset-4 ${rowLinkClasses}`}
+                      >
+                        Reprint receipt
+                      </Link>
+                    </div>
+                  </td>
                 </LinkedRow>
               ))}
             </tbody>
