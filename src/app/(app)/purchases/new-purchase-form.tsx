@@ -16,7 +16,7 @@ import {
   createLineDraft,
   FIRST_LINE_KEY,
   ProductLinesEditor,
-  withCreatedProducts,
+  withCreatedOptions,
   withoutLineErrors,
   type ProductLineDraft,
 } from "../product-lines-editor";
@@ -29,6 +29,7 @@ import { createPurchase, type CreatedPurchase } from "./actions";
 type NewPurchaseFormProps = {
   initialSuppliers: SupplierOption[];
   initialProducts: ProductOption[];
+  packageTypes: string[];
   defaultSupplierId: number | null;
   onSaved: (purchase: CreatedPurchase) => void;
   onCancel: () => void;
@@ -40,6 +41,7 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 export function NewPurchaseForm({
   initialSuppliers,
   initialProducts,
+  packageTypes,
   defaultSupplierId,
   onSaved,
   onCancel,
@@ -83,7 +85,7 @@ export function NewPurchaseForm({
     setFormError(null);
   };
 
-  const productOptions = withCreatedProducts(initialProducts, createdProducts);
+  const productOptions = withCreatedOptions(initialProducts, createdProducts);
   const totals = calculatePurchaseTotals({
     transportRateKobo: parseNairaToKobo(transportRate ?? "") ?? 0,
     lines: lines.flatMap((line) => {
@@ -194,6 +196,7 @@ export function NewPurchaseForm({
           lines={lines}
           setLines={changeLines}
           products={productOptions}
+          packageTypes={packageTypes}
           onProductCreated={(created) => setCreatedProducts((current) => [...current, created])}
           serverErrors={serverErrors}
           hasUnitPrices

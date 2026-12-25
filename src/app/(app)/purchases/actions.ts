@@ -10,6 +10,7 @@ import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { splitBalance } from "@/lib/balances";
 import { ROLES } from "@/lib/permissions";
+import { MAX_STOCK_QUANTITY } from "@/lib/products";
 import { calculatePurchaseTotals, formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
 import {
@@ -31,7 +32,6 @@ const purchaseInput = z.object({
   amountPaid: nairaAmount("Enter the amount paid, like 100,000.00. Use 0 if nothing was paid."),
 });
 
-const MAX_STOCK_QUANTITY = 2_147_483_647;
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change what is owed on a purchase.";
 const MISSING_PURCHASE_ERROR = "This purchase no longer exists, or it was voided.";
 

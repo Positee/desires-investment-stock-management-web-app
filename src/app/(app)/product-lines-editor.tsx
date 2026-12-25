@@ -34,9 +34,12 @@ export function withoutLineErrors(errors: FieldErrors): FieldErrors {
   );
 }
 
-export function withCreatedProducts(products: ProductOption[], createdProducts: ProductOption[]) {
-  const knownIds = new Set(products.map((product) => product.id));
-  return [...products, ...createdProducts.filter((product) => !knownIds.has(product.id))].sort((a, b) =>
+export function withCreatedOptions<Option extends { id: number; name: string }>(
+  options: Option[],
+  createdOptions: Option[],
+) {
+  const knownIds = new Set(options.map((option) => option.id));
+  return [...options, ...createdOptions.filter((option) => !knownIds.has(option.id))].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
 }
@@ -57,6 +60,7 @@ type ProductLinesEditorProps = {
   lines: ProductLineDraft[];
   setLines: Dispatch<SetStateAction<ProductLineDraft[]>>;
   products: ProductOption[];
+  packageTypes: string[];
   onProductCreated: (product: ProductOption) => void;
   serverErrors: FieldErrors;
   findQuantityProblem?: (product: ProductOption, quantity: string) => string | undefined;
@@ -70,6 +74,7 @@ export function ProductLinesEditor({
   lines,
   setLines,
   products,
+  packageTypes,
   onProductCreated,
   serverErrors,
   findQuantityProblem,
@@ -172,6 +177,7 @@ export function ProductLinesEditor({
             {addingProductForLine === line.key && (
               <NewProductPanel
                 idPrefix={`${idPrefix}-line-${line.key}-new-product`}
+                packageTypes={packageTypes}
                 note={newProductNote}
                 onCancel={() => setAddingProductForLine(null)}
                 onCreated={(created) => {

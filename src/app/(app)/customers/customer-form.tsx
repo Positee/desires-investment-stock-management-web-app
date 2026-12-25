@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
+import { useSavedForm, type SavedFormControls } from "@/components/use-saved-form";
 import type { FieldErrors } from "@/lib/action-result";
 import { CUSTOMER_NOTES_MAX_LENGTH, type CustomerType } from "@/lib/customers";
 import { AdditionalPhonesField, type PhoneDraft } from "./additional-phones-field";
@@ -32,12 +32,23 @@ type CustomerFormProps = {
   customerId?: number;
 };
 
-export function CustomerForm({ initialValues, cancelHref, canSetCreditLimit, customerId }: CustomerFormProps) {
-  const router = useRouter();
+export function CustomerForm(props: CustomerFormProps) {
+  const { formKey, controls } = useSavedForm({ resetOnOpen: props.customerId !== undefined });
+  return <CustomerFormFields key={formKey} {...props} {...controls} />;
+}
+
+function CustomerFormFields({
+  initialValues,
+  cancelHref,
+  canSetCreditLimit,
+  customerId,
+  isSaving,
+  setIsSaving,
+  openAfterSave,
+}: CustomerFormProps & SavedFormControls) {
   const [values, setValues] = useState(initialValues);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
   function setValue<Field extends keyof CustomerFormValues>(field: Field, value: CustomerFormValues[Field]) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -64,7 +75,7 @@ export function CustomerForm({ initialValues, cancelHref, canSetCreditLimit, cus
         setIsSaving(false);
         return;
       }
-      router.push(`/customers/${result.data.id}`);
+      openAfterSave(`/customers/${result.data.id}`);
     } catch {
       setFormError("The customer wasn't saved. Check your connection and try again.");
       setIsSaving(false);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  cellClasses,
   headerCellClasses,
   numberCellClasses,
   primaryCellClasses,
@@ -37,6 +38,7 @@ export default async function StockReportPage() {
       <thead className={tableHeadClasses}>
         <tr>
           <th scope="col" className={headerCellClasses}>Product</th>
+          <th scope="col" className={headerCellClasses}>Product code</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>In stock</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Cost price</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Selling price</th>
@@ -48,6 +50,7 @@ export default async function StockReportPage() {
         {rows.map((row) => (
           <tr key={row.id} className={tableRowClasses}>
             <td className={`${primaryCellClasses} font-medium`}>{row.name}</td>
+            <td data-label="Product code" className={cellClasses}>{row.feedCode ?? "—"}</td>
             <td data-label="In stock" className={numberCellClasses}>{formatQuantity(row.stockQuantity, row.packageType)}</td>
             <td data-label="Cost price" className={numberCellClasses}>{formatKobo(row.purchasePriceKobo)}</td>
             <td data-label="Selling price" className={numberCellClasses}>{formatKobo(row.salesPriceKobo)}</td>

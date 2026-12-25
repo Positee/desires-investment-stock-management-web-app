@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { getCurrentUser } from "@/lib/session";
 import { supplierLogoUrl } from "@/lib/suppliers";
-import { getActiveProductNames } from "../../../products/queries";
+import { getActiveProductNames, getPackageTypes } from "../../../products/queries";
 import { getSupplier, getSupplierContacts, getSupplierOfferedProducts } from "../../queries";
 import { SupplierForm } from "../../supplier-form";
 
@@ -16,11 +16,12 @@ export default async function EditSupplierPage({ params }: PageProps<"/suppliers
   const supplierId = Number((await params).id);
   if (!Number.isSafeInteger(supplierId) || supplierId < 1) notFound();
 
-  const [supplier, contacts, offeredProducts, activeProducts] = await Promise.all([
+  const [supplier, contacts, offeredProducts, activeProducts, packageTypes] = await Promise.all([
     getSupplier(supplierId),
     getSupplierContacts(supplierId),
     getSupplierOfferedProducts(supplierId),
     getActiveProductNames(),
+    getPackageTypes(),
   ]);
   if (!supplier) notFound();
 
@@ -37,6 +38,7 @@ export default async function EditSupplierPage({ params }: PageProps<"/suppliers
         supplierId={supplierId}
         cancelHref={`/suppliers/${supplierId}`}
         products={products}
+        packageTypes={packageTypes}
         currentLogoUrl={supplier.logoUpdatedAt && supplierLogoUrl(supplierId, supplier.logoUpdatedAt)}
         initialValues={{
           name: supplier.name,

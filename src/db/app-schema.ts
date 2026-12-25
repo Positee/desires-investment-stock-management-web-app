@@ -19,7 +19,7 @@ import {
 import { BALANCE_ENTRY_KINDS } from "../lib/balances";
 import { COMPANY_SETTINGS_ID } from "../lib/company";
 import { CUSTOMER_TYPES, DEFAULT_CUSTOMER_TYPE } from "../lib/customers";
-import { MAX_PICTURE_BYTES, PACKAGE_TYPES } from "../lib/products";
+import { MAX_PICTURE_BYTES } from "../lib/products";
 import { user } from "./auth-schema";
 
 const timestamps = {
@@ -34,7 +34,6 @@ const kobo = (name: string) => bigint(name, { mode: "number" }).notNull();
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
-export const packageTypeEnum = pgEnum("package_type", PACKAGE_TYPES);
 export const customerTypeEnum = pgEnum("customer_type", CUSTOMER_TYPES);
 export const saleStatusEnum = pgEnum("sale_status", ["completed", "voided"]);
 export const purchaseStatusEnum = pgEnum("purchase_status", ["completed", "voided"]);
@@ -76,6 +75,17 @@ export const categories = pgTable(
   (table) => [uniqueIndex("categories_name_lower_unique").on(sql`lower(${table.name})`)],
 );
 
+export const packageTypes = pgTable(
+  "package_types",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull().unique(),
+    createdById: text("created_by_id").references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [check("package_types_name_lowercase", sql`${table.name} = lower(${table.name}) and ${table.name} <> ''`)],
+);
+
 export const products = pgTable(
   "products",
   {
@@ -84,7 +94,9 @@ export const products = pgTable(
     feedCode: text("feed_code"),
     description: text("description"),
     categoryId: integer("category_id").references(() => categories.id),
-    packageType: packageTypeEnum("package_type").notNull(),
+    packageType: text("package_type")
+      .notNull()
+      .references(() => packageTypes.name),
     purchasePriceKobo: kobo("purchase_price_kobo"),
     salesPriceKobo: kobo("sales_price_kobo"),
     stockQuantity: integer("stock_quantity").notNull().default(0),

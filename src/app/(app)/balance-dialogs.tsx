@@ -21,7 +21,7 @@ type DialogFormProps = {
   children: ReactNode;
 };
 
-function DialogForm({ onSubmit, onCancel, isSaving, error, submitLabel, children }: DialogFormProps) {
+export function DialogForm({ onSubmit, onCancel, isSaving, error, submitLabel, children }: DialogFormProps) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
       {children}
