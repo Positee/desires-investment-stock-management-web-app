@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS = {
   productArchived: "product.archived",
   productCreated: "product.created",
   productRestored: "product.restored",
+  productStockEdited: "product.stock_edited",
   productUpdated: "product.updated",
   purchaseCreated: "purchase.created",
   purchaseCreditCleared: "purchase.credit_cleared",
@@ -172,6 +173,8 @@ const productUpdatedChanges = z
   })
   .partial();
 
+const productStockChanges = z.object({ stockQuantity: changeOf(z.number().int()), reason: z.string() });
+
 const contactChanges = z.object({
   name: z.string(),
   phone: z.string().nullable(),
@@ -298,6 +301,11 @@ type ParsedAuditEntry =
   | { action: typeof AUDIT_ACTIONS.purchaseCreated; entityId: number; changes: z.infer<typeof purchaseChanges> }
   | { action: typeof AUDIT_ACTIONS.productCreated; entityId: number; changes: z.infer<typeof productCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.productUpdated; entityId: number; changes: z.infer<typeof productUpdatedChanges> }
+  | {
+      action: typeof AUDIT_ACTIONS.productStockEdited;
+      entityId: number;
+      changes: z.infer<typeof productStockChanges>;
+    }
   | { action: ArchiveAction; entityId: number }
   | { action: PaymentAction; entityId: number; changes: z.infer<typeof paymentChanges> }
   | { action: CreditClearedAction; entityId: number; changes: z.infer<typeof creditClearedChanges> }
@@ -332,6 +340,7 @@ const CHANGE_SCHEMAS = {
   [AUDIT_ACTIONS.supplierRestored]: z.unknown(),
   [AUDIT_ACTIONS.productCreated]: productCreatedChanges,
   [AUDIT_ACTIONS.productUpdated]: productUpdatedChanges,
+  [AUDIT_ACTIONS.productStockEdited]: productStockChanges,
   [AUDIT_ACTIONS.productArchived]: z.unknown(),
   [AUDIT_ACTIONS.productRestored]: z.unknown(),
   [AUDIT_ACTIONS.customerCreated]: customerCreatedChanges,
@@ -455,6 +464,7 @@ export function collectAuditReferences(entries: ParsedAuditEntry[]): AuditRefere
         if (entry.changes.categoryId?.from) references.categoryIds.add(entry.changes.categoryId.from);
         if (entry.changes.categoryId?.to) references.categoryIds.add(entry.changes.categoryId.to);
         break;
+      case AUDIT_ACTIONS.productStockEdited:
       case AUDIT_ACTIONS.productArchived:
       case AUDIT_ACTIONS.productRestored:
         references.productIds.add(entry.entityId);
@@ -799,6 +809,17 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         });
       }
       return editView("Customer edited", customerLink(entry.entityId, names), details);
+    }
+
+    case AUDIT_ACTIONS.productStockEdited: {
+      const { stockQuantity, reason } = entry.changes;
+      return {
+        activity: "Stock edited",
+        record: productLink(entry.entityId, names),
+        summary: `Stock: ${stockQuantity.from.toLocaleString("en-NG")} → ${stockQuantity.to.toLocaleString("en-NG")}`,
+        details: [{ label: "Reason", value: reason }],
+        lines: [],
+      };
     }
 
     case AUDIT_ACTIONS.productArchived:

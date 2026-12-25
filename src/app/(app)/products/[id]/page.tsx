@@ -16,6 +16,7 @@ import {
 import { getCurrentUser } from "@/lib/session";
 import { ArchiveButton } from "../../archive-button";
 import { setProductArchived } from "../actions";
+import { EditStockButton } from "../edit-stock-button";
 import { getProduct } from "../queries";
 import { StockStatusBadge } from "../stock-status-badge";
 
@@ -113,7 +114,19 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
                 {formatQuantity(product.stockQuantity, product.packageType)}
               </p>
             </div>
-            <StockStatusBadge stockQuantity={product.stockQuantity} isArchived={isArchived} />
+            <div className="flex flex-wrap items-center gap-3">
+              <StockStatusBadge stockQuantity={product.stockQuantity} isArchived={isArchived} />
+              {isSuperAdmin && !isArchived && (
+                <EditStockButton
+                  product={{
+                    id: product.id,
+                    name: product.name,
+                    packageType: product.packageType,
+                    stockQuantity: product.stockQuantity,
+                  }}
+                />
+              )}
+            </div>
           </div>
 
           <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">

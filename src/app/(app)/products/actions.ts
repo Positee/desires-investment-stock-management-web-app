@@ -13,12 +13,14 @@ import { PICTURE_ERROR, readPicture } from "@/lib/pictures";
 import {
   CATEGORY_NAME_MAX_LENGTH,
   FEED_CODE_MAX_LENGTH,
+  formatQuantity,
+  MAX_STOCK_QUANTITY,
   PACKAGE_TYPE_MAX_LENGTH,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
   PRODUCT_NAME_MAX_LENGTH,
 } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
-import { nairaAmount, optionalText } from "@/lib/validation";
+import { balanceReason, nairaAmount, optionalText } from "@/lib/validation";
 import { hasProductHistory } from "./queries";
 
 const PACKAGE_TYPE_ERROR = "Choose how the product is packaged.";
@@ -83,9 +85,23 @@ const packageTypeInput = z.object({
     .transform((name) => name.replace(/\s+/g, " ")),
 });
 
+const stockInput = z.object({
+  expectedStock: z.number().int().nonnegative(),
+  newStock: z
+    .string()
+    .trim()
+    .regex(/^(\d+|\d{1,3}(,\d{3})+)$/, "Enter a whole number, like 120. Use 0 if there is none.")
+    .transform((value) => Number(value.replaceAll(",", "")))
+    .refine((value) => value <= MAX_STOCK_QUANTITY, "That number is too large."),
+  reason: balanceReason,
+});
+
+export type StockInput = z.input<typeof stockInput>;
+
 const DUPLICATE_NAME_ERROR = "A product with this name already exists.";
 const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this product code.";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change products.";
+const STOCK_SUPER_ADMIN_ONLY_ERROR = "Only a super admin can edit stock.";
 const MISSING_PRODUCT_ERROR = "This product no longer exists.";
 
 export type ProductOption = {
@@ -316,6 +332,53 @@ export async function setProductArchived(
       changes: { archived: { from: !archive, to: archive } },
     });
   });
+
+  refresh();
+  return { ok: true, data: null };
+}
+
+export async function editProductStock(productId: number, input: StockInput): Promise<ActionResult<null>> {
+  const currentUser = await getCurrentUser();
+  if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: STOCK_SUPER_ADMIN_ONLY_ERROR };
+  if (!isProductId(productId)) return { ok: false, error: MISSING_PRODUCT_ERROR };
+
+  const parsed = stockInput.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Check the stock details.", fieldErrors: toFieldErrors(parsed.error) };
+  }
+  const { expectedStock, newStock, reason } = parsed.data;
+
+  try {
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ stockQuantity: products.stockQuantity, packageType: products.packageType })
+        .from(products)
+        .where(eq(products.id, productId))
+        .for("update");
+      if (!current) throw new ProductRejectedError(MISSING_PRODUCT_ERROR);
+      if (current.stockQuantity !== expectedStock) {
+        throw new ProductRejectedError(
+          `The stock changed to ${formatQuantity(current.stockQuantity, current.packageType)} while this was open. Check your count, then save again.`,
+        );
+      }
+      if (newStock === current.stockQuantity) {
+        throw new ProductRejectedError("Check the stock details.", { newStock: "This is already the stock." });
+      }
+
+      await tx.update(products).set({ stockQuantity: newStock }).where(eq(products.id, productId));
+      await recordAudit(tx, {
+        actorId: currentUser.id,
+        action: AUDIT_ACTIONS.productStockEdited,
+        entityType: "product",
+        entityId: productId,
+        changes: { stockQuantity: { from: current.stockQuantity, to: newStock }, reason },
+      });
+    });
+  } catch (error) {
+    if (!(error instanceof ProductRejectedError)) throw error;
+    refresh();
+    return { ok: false, error: error.message, fieldErrors: error.fieldErrors };
+  }
 
   refresh();
   return { ok: true, data: null };

@@ -31,6 +31,7 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
       <ProductForm
         categories={categories}
         packageTypes={packageTypes}
+        stockNote="To correct the stock, use Edit stock on the product page. Purchases and sales change it by themselves."
         cancelHref={`/products/${productId}`}
         existingProduct={{
           id: productId,

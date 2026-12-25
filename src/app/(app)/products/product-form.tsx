@@ -36,6 +36,7 @@ export type ProductFormValues = {
 type ProductFormProps = {
   categories: CategoryOption[];
   packageTypes: string[];
+  stockNote: string;
   initialValues: ProductFormValues;
   cancelHref: string;
   existingProduct?: {
@@ -53,6 +54,7 @@ export function ProductForm(props: ProductFormProps) {
 function ProductFormFields({
   categories,
   packageTypes,
+  stockNote,
   initialValues,
   cancelHref,
   existingProduct,
@@ -165,9 +167,7 @@ function ProductFormFields({
             hint="Size, brand, flavour, or anything that tells it apart."
           />
           <p className="rounded-2xl bg-surface-cream px-5 py-3 text-sm text-brand-brown">
-            {existingProduct
-              ? "Stock isn't edited here. It changes when you record purchases and sales."
-              : "New products start with no stock. Record a purchase to add stock."}
+            {stockNote}
           </p>
         </div>
 
