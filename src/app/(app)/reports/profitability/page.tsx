@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  cellClasses,
   headerCellClasses,
   numberCellClasses,
   primaryCellClasses,
@@ -42,6 +43,7 @@ export default async function ProfitabilityReportPage({ searchParams }: PageProp
       <thead className={tableHeadClasses}>
         <tr>
           <th scope="col" className={headerCellClasses}>Product</th>
+          <th scope="col" className={headerCellClasses}>Product code</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Quantity sold</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Sales</th>
           <th scope="col" className={`${headerCellClasses} text-right`}>Cost</th>
@@ -53,6 +55,7 @@ export default async function ProfitabilityReportPage({ searchParams }: PageProp
         {rows.map((row) => (
           <tr key={row.id} className={tableRowClasses}>
             <td className={`${primaryCellClasses} font-medium`}>{row.name}</td>
+            <td data-label="Product code" className={cellClasses}>{row.feedCode ?? "—"}</td>
             <td data-label="Quantity sold" className={numberCellClasses}>{formatQuantity(row.quantity, row.packageType)}</td>
             <td data-label="Sales" className={numberCellClasses}>{formatKobo(row.salesKobo)}</td>
             <td data-label="Cost" className={numberCellClasses}>{formatKobo(row.costKobo)}</td>
