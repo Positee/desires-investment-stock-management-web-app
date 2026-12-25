@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
+import { useSavedForm, type SavedFormControls } from "@/components/use-saved-form";
 import type { FieldErrors } from "@/lib/action-result";
 import {
   FEED_CODE_MAX_LENGTH,
@@ -47,14 +47,25 @@ type ProductFormProps = {
 
 const NEW_CATEGORY_VALUE = "new";
 
-export function ProductForm({ categories, initialValues, cancelHref, existingProduct }: ProductFormProps) {
-  const router = useRouter();
+export function ProductForm(props: ProductFormProps) {
+  const { formKey, controls } = useSavedForm({ resetOnOpen: props.existingProduct !== undefined });
+  return <ProductFormFields key={formKey} {...props} {...controls} />;
+}
+
+function ProductFormFields({
+  categories,
+  initialValues,
+  cancelHref,
+  existingProduct,
+  isSaving,
+  setIsSaving,
+  openAfterSave,
+}: ProductFormProps & SavedFormControls) {
   const [values, setValues] = useState(initialValues);
   const [picture, setPicture] = useState<PictureChoice>("keep");
   const [categoryOptions, setCategoryOptions] = useState(categories);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
   function setValue<Field extends keyof ProductFormValues>(field: Field, value: ProductFormValues[Field]) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -81,7 +92,7 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
         setIsSaving(false);
         return;
       }
-      router.push(`/products/${result.data.id}`);
+      openAfterSave(`/products/${result.data.id}`);
     } catch {
       setFormError("The product wasn't saved. Check your connection and try again.");
       setIsSaving(false);
