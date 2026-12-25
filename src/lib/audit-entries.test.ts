@@ -151,6 +151,25 @@ describe("describeAuditEntry", () => {
     expect(view.details).toContainEqual({ label: "Category", value: "None" });
   });
 
+  it("describes an added package type and products sold in it", () => {
+    const added = describeAuditEntry(
+      parseAuditEntry({ action: "package_type.created", entityId: "7", changes: { name: "tray" } }),
+      names,
+    );
+    const edited = describeAuditEntry(
+      parseAuditEntry({
+        action: "product.updated",
+        entityId: "1",
+        changes: { packageType: { from: "bag", to: "tray" } },
+      }),
+      names,
+    );
+
+    expect(added.activity).toBe("Package type added");
+    expect(added.record).toEqual({ label: "Tray" });
+    expect(edited.summary).toBe("Sold per: Bag → Tray");
+  });
+
   it("describes a customer edit, including a credit limit being removed", () => {
     const view = describeAuditEntry(
       parseAuditEntry({

@@ -24,7 +24,7 @@ import { formatKobo } from "@/lib/money";
 import { ROLES } from "@/lib/permissions";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { getCurrentUser } from "@/lib/session";
-import { getProductOptions } from "../products/queries";
+import { getPackageTypes, getProductOptions } from "../products/queries";
 import { getDefaultSupplierId } from "../settings/company/queries";
 import { getSupplierOptions } from "../suppliers/queries";
 import { NewPurchaseDialog } from "./new-purchase-dialog";
@@ -39,10 +39,11 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
   const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const page = parsePageParam((await searchParams).page);
 
-  const [{ rows, totalPurchases, totalDueKobo, totalCreditKobo }, suppliers, products, defaultSupplierId] = await Promise.all([
+  const [{ rows, totalPurchases, totalDueKobo, totalCreditKobo }, suppliers, products, packageTypes, defaultSupplierId] = await Promise.all([
     getPurchasesPage(page),
     getSupplierOptions(),
     getProductOptions({ includeCost: isSuperAdmin }),
+    getPackageTypes(),
     getDefaultSupplierId(),
   ]);
 
@@ -159,7 +160,7 @@ export async function PurchasesPage({ searchParams }: PurchasesPageProps) {
         pageCount={Math.ceil(totalPurchases / PURCHASES_PAGE_SIZE)}
       />
 
-      <NewPurchaseDialog suppliers={suppliers} products={products} defaultSupplierId={defaultSupplierId} />
+      <NewPurchaseDialog suppliers={suppliers} products={products} packageTypes={packageTypes} defaultSupplierId={defaultSupplierId} />
     </div>
   );
 }

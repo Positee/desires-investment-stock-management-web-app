@@ -9,9 +9,10 @@ import { NewSaleForm } from "./new-sale-form";
 type NewSaleDialogProps = {
   customers: CustomerOption[];
   products: ProductOption[];
+  packageTypes: string[];
 };
 
-export function NewSaleDialog({ customers, products }: NewSaleDialogProps) {
+export function NewSaleDialog({ customers, products, packageTypes }: NewSaleDialogProps) {
   return (
     <RecordDialog
       openPath="/sales/new"
@@ -23,6 +24,7 @@ export function NewSaleDialog({ customers, products }: NewSaleDialogProps) {
         <NewSaleForm
           initialCustomers={customers}
           initialProducts={products}
+          packageTypes={packageTypes}
           onCancel={onCancel}
           registerCloseGuard={registerCloseGuard}
           onSaved={(sale) =>

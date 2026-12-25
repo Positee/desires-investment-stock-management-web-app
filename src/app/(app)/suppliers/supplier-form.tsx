@@ -38,6 +38,7 @@ type ProductChoice = { id: number; name: string };
 type SupplierFormProps = {
   initialValues: SupplierFormValues;
   products: ProductChoice[];
+  packageTypes: string[];
   cancelHref: string;
   currentLogoUrl?: string | null;
   supplierId?: number;
@@ -64,6 +65,7 @@ export function SupplierForm(props: SupplierFormProps) {
 function SupplierFormFields({
   initialValues,
   products,
+  packageTypes,
   cancelHref,
   currentLogoUrl = null,
   supplierId,
@@ -284,6 +286,7 @@ function SupplierFormFields({
         {isAddingProduct && (
           <NewProductPanel
             idPrefix="supplier-new-product"
+            packageTypes={packageTypes}
             note="New products start at zero stock until a purchase is recorded."
             onCancel={() => setIsAddingProduct(false)}
             onCreated={(created) => {

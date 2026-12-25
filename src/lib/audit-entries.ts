@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CUSTOMER_TYPE_LABELS, CUSTOMER_TYPES, type CustomerType } from "./customers";
 import { formatIsoDate } from "./dates";
 import { formatBasisPoints, formatKobo } from "./money";
-import { formatPackageType, formatProductCode, PACKAGE_TYPES, type PackageType } from "./products";
+import { formatPackageType, formatProductCode } from "./products";
 import { formatPurchaseReference } from "./purchases";
 import { formatSaleNumber } from "./sales";
 import { formatStaffCode } from "./staff";
@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = {
   customerCreated: "customer.created",
   customerRestored: "customer.restored",
   customerUpdated: "customer.updated",
+  packageTypeCreated: "package_type.created",
   productArchived: "product.archived",
   productCreated: "product.created",
   productRestored: "product.restored",
@@ -45,6 +46,7 @@ export const AUDIT_ENTITY_TYPES = [
   "customer",
   "supplier",
   "category",
+  "package_type",
   "staff",
   "account",
   "company",
@@ -59,6 +61,7 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
   customer: "Customers",
   supplier: "Suppliers",
   category: "Categories",
+  package_type: "Package types",
   staff: "Staff records",
   account: "User accounts",
   company: "Settings",
@@ -148,7 +151,7 @@ const balanceWrittenOffChanges = z.object({
 const productCreatedChanges = z.object({
   name: z.string(),
   feedCode: z.string().nullish(),
-  packageType: z.enum(PACKAGE_TYPES),
+  packageType: z.string(),
   purchasePriceKobo: kobo,
   salesPriceKobo: kobo,
   description: z.string().nullish(),
@@ -162,7 +165,7 @@ const productUpdatedChanges = z
     feedCode: changeOf(z.string().nullable()),
     description: changeOf(z.string().nullable()),
     categoryId: changeOf(id.nullable()),
-    packageType: changeOf(z.enum(PACKAGE_TYPES)),
+    packageType: changeOf(z.string()),
     purchasePriceKobo: changeOf(kobo),
     salesPriceKobo: changeOf(kobo),
     picture: z.enum(["replaced", "removed"]),
@@ -226,6 +229,8 @@ const supplierUpdatedChanges = z
   .partial();
 
 const categoryChanges = z.object({ name: z.string() });
+
+const packageTypeChanges = z.object({ name: z.string() });
 
 const staffDetails = {
   name: z.string(),
@@ -306,6 +311,7 @@ type ParsedAuditEntry =
   | { action: typeof AUDIT_ACTIONS.supplierCreated; entityId: number; changes: z.infer<typeof supplierCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.supplierUpdated; entityId: number; changes: z.infer<typeof supplierUpdatedChanges> }
   | { action: typeof AUDIT_ACTIONS.categoryCreated; entityId: number; changes: z.infer<typeof categoryChanges> }
+  | { action: typeof AUDIT_ACTIONS.packageTypeCreated; entityId: number; changes: z.infer<typeof packageTypeChanges> }
   | { action: typeof AUDIT_ACTIONS.staffCreated; entityId: number; changes: z.infer<typeof staffCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.staffUpdated; entityId: number; changes: z.infer<typeof staffUpdatedChanges> }
   | { action: typeof AUDIT_ACTIONS.companyUpdated; entityId: number; changes: z.infer<typeof companyUpdatedChanges> }
@@ -333,6 +339,7 @@ const CHANGE_SCHEMAS = {
   [AUDIT_ACTIONS.supplierCreated]: supplierCreatedChanges,
   [AUDIT_ACTIONS.supplierUpdated]: supplierUpdatedChanges,
   [AUDIT_ACTIONS.categoryCreated]: categoryChanges,
+  [AUDIT_ACTIONS.packageTypeCreated]: packageTypeChanges,
   [AUDIT_ACTIONS.staffCreated]: staffCreatedChanges,
   [AUDIT_ACTIONS.staffUpdated]: staffUpdatedChanges,
   [AUDIT_ACTIONS.companyUpdated]: companyUpdatedChanges,
@@ -633,7 +640,7 @@ function formatProductField(
 ) {
   if (value === null || value === "") return NONE;
   if (field === "categoryId") return categoryName(Number(value), names);
-  if (field === "packageType") return formatPackageType(value as PackageType);
+  if (field === "packageType") return formatPackageType(String(value));
   if (field === "purchasePriceKobo" || field === "salesPriceKobo") return formatKobo(Number(value));
   return String(value);
 }
@@ -872,6 +879,15 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         activity: "Category added",
         record: { label: entry.changes.name },
         summary: "New product category",
+        details: [],
+        lines: [],
+      };
+
+    case AUDIT_ACTIONS.packageTypeCreated:
+      return {
+        activity: "Package type added",
+        record: { label: formatPackageType(entry.changes.name) },
+        summary: "New way to sell products",
         details: [],
         lines: [],
       };

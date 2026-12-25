@@ -60,6 +60,7 @@ type ProductLinesEditorProps = {
   lines: ProductLineDraft[];
   setLines: Dispatch<SetStateAction<ProductLineDraft[]>>;
   products: ProductOption[];
+  packageTypes: string[];
   onProductCreated: (product: ProductOption) => void;
   serverErrors: FieldErrors;
   findQuantityProblem?: (product: ProductOption, quantity: string) => string | undefined;
@@ -73,6 +74,7 @@ export function ProductLinesEditor({
   lines,
   setLines,
   products,
+  packageTypes,
   onProductCreated,
   serverErrors,
   findQuantityProblem,
@@ -175,6 +177,7 @@ export function ProductLinesEditor({
             {addingProductForLine === line.key && (
               <NewProductPanel
                 idPrefix={`${idPrefix}-line-${line.key}-new-product`}
+                packageTypes={packageTypes}
                 note={newProductNote}
                 onCancel={() => setAddingProductForLine(null)}
                 onCreated={(created) => {
