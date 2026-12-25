@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
       columns: [
         textColumn("S/N", 8),
         textColumn("Feed type", 32),
-        textColumn("Feed code"),
+        textColumn("Product code"),
         textColumn("Sold per"),
         moneyColumn(isSupplierList ? "Factory price" : "Selling price"),
         textColumn("Price list", 32),

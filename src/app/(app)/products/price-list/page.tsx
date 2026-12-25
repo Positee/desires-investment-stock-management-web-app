@@ -108,7 +108,7 @@ export default async function PriceListPage({ searchParams }: PageProps<"/produc
               <tr>
                 <th scope="col" className={documentIndexHeaderClasses}>S/N</th>
                 <th scope="col" className={`${documentCellClasses} text-center`}>FEED TYPE</th>
-                <th scope="col" className={`${documentCellClasses} text-center`}>FEED CODE</th>
+                <th scope="col" className={`${documentCellClasses} text-center`}>PRODUCT CODE</th>
                 <th scope="col" className={`${documentNumberCellClasses} uppercase`}>
                   New price (₦)
                   {sharedPackageType && <span className="block">per {sharedPackageType}</span>}

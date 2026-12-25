@@ -343,7 +343,7 @@ const CHANGE_SCHEMAS = {
 
 const PRODUCT_FIELD_LABELS = {
   name: "Name",
-  feedCode: "Feed code",
+  feedCode: "Product code",
   description: "Description",
   categoryId: "Category",
   packageType: "Sold per",
@@ -761,7 +761,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         summary: `${formatPackageType(changes.packageType)} · cost ${formatKobo(changes.purchasePriceKobo)} · selling ${formatKobo(changes.salesPriceKobo)}`,
         details: [
           { label: "Name", value: changes.name },
-          { label: "Feed code", value: changes.feedCode ?? NONE },
+          { label: "Product code", value: changes.feedCode ?? NONE },
           { label: "Category", value: categoryName(changes.categoryId, names) },
           { label: "Sold per", value: formatPackageType(changes.packageType) },
           { label: "Cost price", value: formatKobo(changes.purchasePriceKobo) },
