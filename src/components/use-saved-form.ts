@@ -9,37 +9,48 @@ export type SavedFormControls = {
   openAfterSave: (href: string) => void;
 };
 
+type SaveStatus = "idle" | "saving" | "saved" | "failedWhileAway";
+
 export function useSavedForm({ resetOnOpen }: { resetOnOpen: boolean }) {
-  const router = useRouter();
+  const { bfcacheId, push, refresh } = useRouter();
   const [isSaving, setIsSaving] = useState(false);
+  const [openedId, setOpenedId] = useState(bfcacheId);
   const [saveCount, setSaveCount] = useState(0);
   const isShown = useRef(false);
-  const isSaved = useRef(false);
+  const saveStatus = useRef<SaveStatus>("idle");
 
   function resetForm() {
-    isSaved.current = false;
+    saveStatus.current = "idle";
     setIsSaving(false);
     setSaveCount((current) => current + 1);
   }
 
   useLayoutEffect(() => {
     isShown.current = true;
+    if (saveStatus.current === "idle") setOpenedId(bfcacheId);
+    if (saveStatus.current === "failedWhileAway") saveStatus.current = "idle";
     return () => {
       isShown.current = false;
-      if (isSaved.current) resetForm();
+      if (saveStatus.current === "saved") resetForm();
     };
-  }, []);
+  }, [bfcacheId]);
+
+  function changeSaving(nextIsSaving: boolean) {
+    if (nextIsSaving) saveStatus.current = "saving";
+    else saveStatus.current = isShown.current ? "idle" : "failedWhileAway";
+    setIsSaving(nextIsSaving);
+  }
 
   function openAfterSave(href: string) {
     if (isShown.current) {
-      isSaved.current = true;
-      router.push(href);
+      saveStatus.current = "saved";
+      push(href);
     } else {
       resetForm();
     }
-    router.refresh();
+    refresh();
   }
 
-  const controls: SavedFormControls = { isSaving, setIsSaving, openAfterSave };
-  return { formKey: resetOnOpen ? `${router.bfcacheId}-${saveCount}` : saveCount, controls };
+  const controls: SavedFormControls = { isSaving, setIsSaving: changeSaving, openAfterSave };
+  return { formKey: resetOnOpen ? `${openedId}-${saveCount}` : saveCount, controls };
 }

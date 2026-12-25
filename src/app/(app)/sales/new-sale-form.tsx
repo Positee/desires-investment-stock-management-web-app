@@ -18,7 +18,7 @@ import {
   createLineDraft,
   FIRST_LINE_KEY,
   ProductLinesEditor,
-  withCreatedProducts,
+  withCreatedOptions,
   withoutLineErrors,
   type ProductLineDraft,
 } from "../product-lines-editor";
@@ -104,7 +104,7 @@ export function NewSaleForm({
     ...createdCustomers.filter((created) => !initialCustomers.some((customer) => customer.id === created.id)),
   ].sort(byName);
   const selectedCustomer = customerOptions.find((customer) => customer.id === customerId);
-  const productOptions = withCreatedProducts(initialProducts, createdProducts);
+  const productOptions = withCreatedOptions(initialProducts, createdProducts);
   const productsById = new Map(productOptions.map((product) => [product.id, product]));
   const discountBasisPoints = discountPercent.trim() ? parsePercentToBasisPoints(discountPercent) : 0;
   const amountPaidKobo = amountPaid.trim() ? parseNairaToKobo(amountPaid) : null;

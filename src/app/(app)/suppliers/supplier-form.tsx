@@ -11,6 +11,7 @@ import { useSavedForm, type SavedFormControls } from "@/components/use-saved-for
 import type { FieldErrors } from "@/lib/action-result";
 import { SUPPLIER_DESCRIPTION_MAX_LENGTH, SUPPLIER_NOTES_MAX_LENGTH } from "@/lib/suppliers";
 import { NewProductPanel } from "../new-product-panel";
+import { withCreatedOptions } from "../product-lines-editor";
 import { PictureField, type PictureChoice } from "../products/picture-field";
 import { createSupplierProfile, updateSupplier } from "./actions";
 
@@ -72,11 +73,12 @@ function SupplierFormFields({
 }: SupplierFormProps & SavedFormControls) {
   const [values, setValues] = useState(initialValues);
   const [logo, setLogo] = useState<PictureChoice>("keep");
-  const [productChoices, setProductChoices] = useState(products);
+  const [createdProducts, setCreatedProducts] = useState<ProductChoice[]>([]);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
+  const productChoices = withCreatedOptions(products, createdProducts);
   const productNames = new Map(productChoices.map((product) => [product.id, product.name]));
   const selectedProductIds = new Set(values.productIds);
 
@@ -285,9 +287,7 @@ function SupplierFormFields({
             note="New products start at zero stock until a purchase is recorded."
             onCancel={() => setIsAddingProduct(false)}
             onCreated={(created) => {
-              setProductChoices((current) =>
-                [...current, { id: created.id, name: created.name }].sort((a, b) => a.name.localeCompare(b.name)),
-              );
+              setCreatedProducts((current) => [...current, { id: created.id, name: created.name }]);
               addProduct(created.id);
               setIsAddingProduct(false);
             }}

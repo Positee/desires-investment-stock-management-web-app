@@ -16,7 +16,7 @@ import {
   createLineDraft,
   FIRST_LINE_KEY,
   ProductLinesEditor,
-  withCreatedProducts,
+  withCreatedOptions,
   withoutLineErrors,
   type ProductLineDraft,
 } from "../product-lines-editor";
@@ -83,7 +83,7 @@ export function NewPurchaseForm({
     setFormError(null);
   };
 
-  const productOptions = withCreatedProducts(initialProducts, createdProducts);
+  const productOptions = withCreatedOptions(initialProducts, createdProducts);
   const totals = calculatePurchaseTotals({
     transportRateKobo: parseNairaToKobo(transportRate ?? "") ?? 0,
     lines: lines.flatMap((line) => {

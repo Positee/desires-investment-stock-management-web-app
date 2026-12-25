@@ -22,6 +22,7 @@ import {
   updateProduct,
   type CategoryOption,
 } from "./actions";
+import { withCreatedOptions } from "../product-lines-editor";
 import { PictureField, type PictureChoice } from "./picture-field";
 
 export type ProductFormValues = {
@@ -63,7 +64,7 @@ function ProductFormFields({
 }: ProductFormProps & SavedFormControls) {
   const [values, setValues] = useState(initialValues);
   const [picture, setPicture] = useState<PictureChoice>("keep");
-  const [categoryOptions, setCategoryOptions] = useState(categories);
+  const [createdCategories, setCreatedCategories] = useState<CategoryOption[]>([]);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -125,13 +126,11 @@ function ProductFormFields({
           />
           <div className="grid gap-6 sm:grid-cols-2">
             <CategoryField
-              categories={categoryOptions}
+              categories={withCreatedOptions(categories, createdCategories)}
               value={values.categoryId}
               onChange={(categoryId) => setValue("categoryId", categoryId)}
               onCreated={(category) => {
-                setCategoryOptions((current) =>
-                  [...current, category].sort((a, b) => a.name.localeCompare(b.name)),
-                );
+                setCreatedCategories((current) => [...current, category]);
                 setValue("categoryId", category.id);
               }}
               error={fieldErrors.categoryId}
