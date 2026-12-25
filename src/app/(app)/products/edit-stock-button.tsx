@@ -52,6 +52,7 @@ export function EditStockButton({ product, isCompact }: EditStockButtonProps) {
       if (!result.ok) {
         setFieldErrors(result.fieldErrors ?? {});
         setError(result.error);
+        if (!result.fieldErrors) setNewStock("");
         return;
       }
       setIsOpen(false);

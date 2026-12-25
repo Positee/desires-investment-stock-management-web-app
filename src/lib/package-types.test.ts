@@ -13,6 +13,21 @@ beforeEach(() => {
   mocks.transaction.mockReset().mockResolvedValue(undefined);
 });
 
+function setUpInsert(createdRows: { id: number }[]) {
+  const writes: Record<string, unknown>[] = [];
+  const query = { onConflictDoNothing: () => query, returning: async () => createdRows };
+  const tx = {
+    insert: () => ({
+      values: (values: Record<string, unknown>) => {
+        writes.push(values);
+        return query;
+      },
+    }),
+  };
+  mocks.transaction.mockImplementation((run: (executor: typeof tx) => unknown) => run(tx));
+  return writes;
+}
+
 describe("createPackageType", () => {
   it.each([
     ["  Tray ", "tray"],
@@ -26,9 +41,27 @@ describe("createPackageType", () => {
   it.each([
     [" ", "Enter the package type."],
     ["Bags", "Type the name for one, like tray instead of trays."],
-    ["bag (50kg)", "Use letters and numbers, ending with a letter, like tray or 25kg bag."],
+    ["bag (50kg)", "Use letters and numbers, ending with a letter, like tray or plastic box."],
   ])("refuses %j before touching the database", async (typed, message) => {
     expect(await createPackageType({ name: typed })).toMatchObject({ ok: false, fieldErrors: { name: message } });
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("saves a new type with an audit entry", async () => {
+    const writes = setUpInsert([{ id: 7 }]);
+
+    await createPackageType({ name: "Tray" });
+
+    expect(writes).toMatchObject([
+      { name: "tray", createdById: "user-1" },
+      { action: "package_type.created", entityId: "7", changes: { name: "tray" } },
+    ]);
+  });
+
+  it("returns a type that already exists without another audit entry", async () => {
+    const writes = setUpInsert([]);
+
+    expect(await createPackageType({ name: "Bag" })).toEqual({ ok: true, data: { name: "bag" } });
+    expect(writes).toHaveLength(1);
   });
 });

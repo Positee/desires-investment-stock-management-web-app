@@ -36,7 +36,7 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
         existingProduct={{
           id: productId,
           pictureUrl: product.pictureUpdatedAt ? productPictureUrl(productId, product.pictureUpdatedAt) : null,
-          canChangePackage: !hasHistory,
+          canChangePackage: !hasHistory && product.stockQuantity === 0,
         }}
         initialValues={{
           name: product.name,

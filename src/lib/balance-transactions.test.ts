@@ -8,7 +8,7 @@ vi.mock("@/db", () => ({ db: { transaction: mocks.transaction, select: () => que
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => ({ id: "user-1", role: "super_admin" }) }));
 
 import { setCustomerArchived, writeOffCustomerBalance } from "@/app/(app)/customers/actions";
-import { editProductStock } from "@/app/(app)/products/actions";
+import { editProductStock, updateProduct } from "@/app/(app)/products/actions";
 import { clearPurchaseCredit, createPurchase, recordPurchasePayment } from "@/app/(app)/purchases/actions";
 import { clearSaleCredit, recordSalePayment } from "@/app/(app)/sales/actions";
 import { setSupplierArchived } from "@/app/(app)/suppliers/actions";
@@ -272,6 +272,28 @@ describe("editing stock", () => {
     expect(await editProductStock(7, input)).toMatchObject({ ok: false, error: expect.stringContaining("38 bags") });
     expect(writes).toEqual([]);
     expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("is refused for an archived product", async () => {
+    setUpDatabase([{ stockQuantity: 40, packageType: "bag", archivedAt: new Date() }]);
+
+    expect(await editProductStock(7, input)).toMatchObject({ ok: false, error: expect.stringContaining("archived") });
+    expect(writes).toEqual([]);
+  });
+
+  it("locks the package type once there is stock, even with no purchase or sale", async () => {
+    setUpDatabase([{ packageType: "bag", stockQuantity: 100 }]);
+
+    expect(
+      await updateProduct(7, {
+        name: "Layer Mash",
+        packageType: "carton",
+        purchasePrice: "100",
+        salesPrice: "200",
+        picture: "keep",
+      }),
+    ).toMatchObject({ ok: false, fieldErrors: { packageType: expect.stringContaining("has stock") } });
+    expect(writes).toEqual([]);
   });
 
   it.each(["", "-1", "2.5", "1,25", "2147483648"])("refuses %j as a stock count", async (newStock) => {

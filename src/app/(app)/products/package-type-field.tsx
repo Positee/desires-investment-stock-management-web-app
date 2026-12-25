@@ -32,7 +32,7 @@ export function PackageTypeField({ id, packageTypes, value, onChange, error, isL
       isRequired
       error={error}
       disabled={isLocked}
-      hint={isLocked ? "Locked because this product has been bought or sold." : undefined}
+      hint={isLocked ? "Locked because this product has stock or has been bought or sold." : undefined}
     >
       <option value="" disabled>
         Choose a package

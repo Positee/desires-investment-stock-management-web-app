@@ -80,7 +80,7 @@ const packageTypeInput = z.object({
     .toLowerCase()
     .min(1, "Enter the package type.")
     .max(PACKAGE_TYPE_MAX_LENGTH, `Keep the package type under ${PACKAGE_TYPE_MAX_LENGTH} characters.`)
-    .regex(PACKAGE_TYPE_PATTERN, "Use letters and numbers, ending with a letter, like tray or 25kg bag.")
+    .regex(PACKAGE_TYPE_PATTERN, "Use letters and numbers, ending with a letter, like tray or plastic box.")
     .refine((name) => !PLURAL_PATTERN.test(name), "Type the name for one, like tray instead of trays.")
     .transform((name) => name.replace(/\s+/g, " ")),
 });
@@ -101,6 +101,7 @@ export type StockInput = z.input<typeof stockInput>;
 const DUPLICATE_NAME_ERROR = "A product with this name already exists.";
 const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this product code.";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change products.";
+const ARCHIVED_STOCK_ERROR = "This product is archived. Restore it before editing its stock.";
 const STOCK_SUPER_ADMIN_ONLY_ERROR = "Only a super admin can edit stock.";
 const MISSING_PRODUCT_ERROR = "This product no longer exists.";
 
@@ -231,6 +232,7 @@ export async function updateProduct(
           packageType: products.packageType,
           purchasePriceKobo: products.purchasePriceKobo,
           salesPriceKobo: products.salesPriceKobo,
+          stockQuantity: products.stockQuantity,
         })
         .from(products)
         .where(eq(products.id, productId))
@@ -238,9 +240,9 @@ export async function updateProduct(
       if (!current) throw new ProductRejectedError(MISSING_PRODUCT_ERROR);
 
       if (next.packageType !== current.packageType) {
-        if (await hasProductHistory(productId, tx)) {
+        if (current.stockQuantity > 0 || (await hasProductHistory(productId, tx))) {
           throw new ProductRejectedError("Check the product details.", {
-            packageType: "This product has been bought or sold, so its package can't change.",
+            packageType: "This product has stock or has been bought or sold, so its package can't change.",
           });
         }
       }
@@ -351,14 +353,19 @@ export async function editProductStock(productId: number, input: StockInput): Pr
   try {
     await db.transaction(async (tx) => {
       const [current] = await tx
-        .select({ stockQuantity: products.stockQuantity, packageType: products.packageType })
+        .select({
+          stockQuantity: products.stockQuantity,
+          packageType: products.packageType,
+          archivedAt: products.archivedAt,
+        })
         .from(products)
         .where(eq(products.id, productId))
         .for("update");
       if (!current) throw new ProductRejectedError(MISSING_PRODUCT_ERROR);
+      if (current.archivedAt) throw new ProductRejectedError(ARCHIVED_STOCK_ERROR);
       if (current.stockQuantity !== expectedStock) {
         throw new ProductRejectedError(
-          `The stock changed to ${formatQuantity(current.stockQuantity, current.packageType)} while this was open. Check your count, then save again.`,
+          `The stock changed to ${formatQuantity(current.stockQuantity, current.packageType)} while this was open. Check your count and enter it again.`,
         );
       }
       if (newStock === current.stockQuantity) {
