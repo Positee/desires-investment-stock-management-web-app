@@ -3,6 +3,7 @@ import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, or, sql, sum } 
 import { db } from "@/db";
 import {
   categories,
+  packageTypes,
   productPictures,
   products,
   purchaseItems,
@@ -112,6 +113,11 @@ export function getCategoryOptions() {
     .select({ id: categories.id, name: categories.name })
     .from(categories)
     .orderBy(asc(categories.name));
+}
+
+export async function getPackageTypes() {
+  const rows = await db.select({ name: packageTypes.name }).from(packageTypes).orderBy(asc(packageTypes.name));
+  return rows.map(({ name }) => name);
 }
 
 function searchCondition(search: string) {

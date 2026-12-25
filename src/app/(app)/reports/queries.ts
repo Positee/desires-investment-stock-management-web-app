@@ -98,6 +98,7 @@ export async function getStockReport() {
     .select({
       id: products.id,
       name: products.name,
+      feedCode: products.feedCode,
       packageType: products.packageType,
       stockQuantity: products.stockQuantity,
       purchasePriceKobo: products.purchasePriceKobo,

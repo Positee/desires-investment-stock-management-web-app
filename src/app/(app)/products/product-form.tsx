@@ -1,20 +1,17 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
+import { CreatableSelectField } from "@/components/ui/creatable-select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
+import { useSavedForm, type SavedFormControls } from "@/components/use-saved-form";
 import type { FieldErrors } from "@/lib/action-result";
 import {
   FEED_CODE_MAX_LENGTH,
-  formatPackageType,
-  PACKAGE_TYPES,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
-  type PackageType,
 } from "@/lib/products";
 import {
   createCategory,
@@ -22,6 +19,8 @@ import {
   updateProduct,
   type CategoryOption,
 } from "./actions";
+import { withCreatedOptions } from "../product-lines-editor";
+import { PackageTypeField } from "./package-type-field";
 import { PictureField, type PictureChoice } from "./picture-field";
 
 export type ProductFormValues = {
@@ -29,13 +28,15 @@ export type ProductFormValues = {
   feedCode: string;
   description: string;
   categoryId: number | null;
-  packageType: PackageType | "";
+  packageType: string;
   purchasePrice: string;
   salesPrice: string;
 };
 
 type ProductFormProps = {
   categories: CategoryOption[];
+  packageTypes: string[];
+  stockNote: string;
   initialValues: ProductFormValues;
   cancelHref: string;
   existingProduct?: {
@@ -45,16 +46,27 @@ type ProductFormProps = {
   };
 };
 
-const NEW_CATEGORY_VALUE = "new";
+export function ProductForm(props: ProductFormProps) {
+  const { formKey, controls } = useSavedForm({ resetOnOpen: props.existingProduct !== undefined });
+  return <ProductFormFields key={formKey} {...props} {...controls} />;
+}
 
-export function ProductForm({ categories, initialValues, cancelHref, existingProduct }: ProductFormProps) {
-  const router = useRouter();
+function ProductFormFields({
+  categories,
+  packageTypes,
+  stockNote,
+  initialValues,
+  cancelHref,
+  existingProduct,
+  isSaving,
+  setIsSaving,
+  openAfterSave,
+}: ProductFormProps & SavedFormControls) {
   const [values, setValues] = useState(initialValues);
   const [picture, setPicture] = useState<PictureChoice>("keep");
-  const [categoryOptions, setCategoryOptions] = useState(categories);
+  const [createdCategories, setCreatedCategories] = useState<CategoryOption[]>([]);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
   function setValue<Field extends keyof ProductFormValues>(field: Field, value: ProductFormValues[Field]) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -67,13 +79,12 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
     setFormError(null);
     setFieldErrors({});
 
-    const details = { ...values, packageType: values.packageType as PackageType };
     const pictureChange = typeof picture === "object" ? picture.blob : picture;
 
     try {
       const result = existingProduct
-        ? await updateProduct(existingProduct.id, { ...details, picture: pictureChange })
-        : await createProduct({ ...details, picture: pictureChange instanceof Blob ? pictureChange : null });
+        ? await updateProduct(existingProduct.id, { ...values, picture: pictureChange })
+        : await createProduct({ ...values, picture: pictureChange instanceof Blob ? pictureChange : null });
 
       if (!result.ok) {
         setFormError(result.error);
@@ -81,7 +92,7 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
         setIsSaving(false);
         return;
       }
-      router.push(`/products/${result.data.id}`);
+      openAfterSave(`/products/${result.data.id}`);
     } catch {
       setFormError("The product wasn't saved. Check your connection and try again.");
       setIsSaving(false);
@@ -105,7 +116,7 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
           />
           <TextField
             id="product-feed-code"
-            label="Feed code (optional)"
+            label="Product code (optional)"
             maxLength={FEED_CODE_MAX_LENGTH}
             value={values.feedCode}
             onChange={(event) => setValue("feedCode", event.target.value)}
@@ -114,39 +125,23 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
           />
           <div className="grid gap-6 sm:grid-cols-2">
             <CategoryField
-              categories={categoryOptions}
+              categories={withCreatedOptions(categories, createdCategories)}
               value={values.categoryId}
               onChange={(categoryId) => setValue("categoryId", categoryId)}
               onCreated={(category) => {
-                setCategoryOptions((current) =>
-                  [...current, category].sort((a, b) => a.name.localeCompare(b.name)),
-                );
+                setCreatedCategories((current) => [...current, category]);
                 setValue("categoryId", category.id);
               }}
               error={fieldErrors.categoryId}
             />
-            <SelectField
+            <PackageTypeField
               id="product-package"
-              label="Sold per"
+              packageTypes={packageTypes}
               value={values.packageType}
-              onChange={(event) => setValue("packageType", event.target.value as PackageType)}
+              onChange={(packageType) => setValue("packageType", packageType)}
               error={fieldErrors.packageType}
-              disabled={existingProduct && !existingProduct.canChangePackage}
-              hint={
-                existingProduct && !existingProduct.canChangePackage
-                  ? "Locked because this product has been bought or sold."
-                  : undefined
-              }
-            >
-              <option value="" disabled>
-                Choose a package
-              </option>
-              {PACKAGE_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {formatPackageType(type)}
-                </option>
-              ))}
-            </SelectField>
+              isLocked={existingProduct && !existingProduct.canChangePackage}
+            />
             <MoneyField
               id="product-purchase-price"
               label="Cost price"
@@ -172,9 +167,7 @@ export function ProductForm({ categories, initialValues, cancelHref, existingPro
             hint="Size, brand, flavour, or anything that tells it apart."
           />
           <p className="rounded-2xl bg-surface-cream px-5 py-3 text-sm text-brand-brown">
-            {existingProduct
-              ? "Stock isn't edited here. It changes when you record purchases and sales."
-              : "New products start with no stock. Record a purchase to add stock."}
+            {stockNote}
           </p>
         </div>
 
@@ -221,71 +214,20 @@ type CategoryFieldProps = {
 };
 
 function CategoryField({ categories, value, onChange, onCreated, error }: CategoryFieldProps) {
-  const [isAdding, setIsAdding] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [nameError, setNameError] = useState<string | undefined>();
-  const [isSaving, setIsSaving] = useState(false);
-
-  async function save() {
-    if (isSaving) return;
-    setIsSaving(true);
-    try {
-      const result = await createCategory({ name: newName });
-      if (!result.ok) {
-        setNameError(result.fieldErrors?.name ?? result.error);
-        return;
-      }
-      onCreated(result.data);
-      setIsAdding(false);
-      setNewName("");
-      setNameError(undefined);
-    } catch {
-      setNameError("The category wasn't saved. Check your connection and try again.");
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  if (isAdding) {
-    return (
-      <div className="flex flex-col gap-3">
-        <TextField
-          id="product-new-category"
-          label="New category"
-          value={newName}
-          onChange={(event) => setNewName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            save();
-          }}
-          error={nameError}
-          autoFocus
-        />
-        <div className="flex gap-2">
-          <Button variant="ghost" className="h-10 px-4 text-sm" onClick={() => setIsAdding(false)}>
-            Cancel
-          </Button>
-          <Button className="h-10 px-4 text-sm" onClick={save} disabled={isSaving}>
-            {isSaving ? "Saving…" : "Add category"}
-          </Button>
-        </div>
-      </div>
-    );
+  async function create(name: string) {
+    const result = await createCategory({ name });
+    if (!result.ok) return result.fieldErrors?.name ?? result.error;
+    onCreated(result.data);
   }
 
   return (
-    <SelectField
+    <CreatableSelectField
       id="product-category"
       label="Category (optional)"
-      value={value ?? ""}
-      onChange={(event) => {
-        if (event.target.value === NEW_CATEGORY_VALUE) {
-          setIsAdding(true);
-          return;
-        }
-        onChange(event.target.value ? Number(event.target.value) : null);
-      }}
+      value={value === null ? "" : String(value)}
+      onChange={(categoryId) => onChange(categoryId ? Number(categoryId) : null)}
+      itemName="category"
+      onCreate={create}
       error={error}
     >
       <option value="">No category</option>
@@ -294,7 +236,6 @@ function CategoryField({ categories, value, onChange, onCreated, error }: Catego
           {category.name}
         </option>
       ))}
-      <option value={NEW_CATEGORY_VALUE}>+ Add new category</option>
-    </SelectField>
+    </CreatableSelectField>
   );
 }
