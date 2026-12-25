@@ -116,7 +116,7 @@ function ProductFormFields({
           />
           <TextField
             id="product-feed-code"
-            label="Feed code (optional)"
+            label="Product code (optional)"
             maxLength={FEED_CODE_MAX_LENGTH}
             value={values.feedCode}
             onChange={(event) => setValue("feedCode", event.target.value)}

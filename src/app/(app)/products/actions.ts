@@ -28,7 +28,7 @@ const productDetails = {
     .trim()
     .min(1, "Enter the product name.")
     .max(PRODUCT_NAME_MAX_LENGTH, `Keep the name under ${PRODUCT_NAME_MAX_LENGTH} characters.`),
-  feedCode: optionalText(FEED_CODE_MAX_LENGTH, "feed code"),
+  feedCode: optionalText(FEED_CODE_MAX_LENGTH, "product code"),
   description: z
     .string()
     .trim()
@@ -68,7 +68,7 @@ const categoryInput = z.object({
 });
 
 const DUPLICATE_NAME_ERROR = "A product with this name already exists.";
-const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this feed code.";
+const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this product code.";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change products.";
 const MISSING_PRODUCT_ERROR = "This product no longer exists.";
 
