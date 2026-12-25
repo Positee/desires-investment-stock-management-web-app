@@ -4,8 +4,8 @@ import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { isUniqueViolation } from "@/db/errors";
-import { categories, productPictures, products } from "@/db/schema";
+import { isForeignKeyViolation, isUniqueViolation } from "@/db/errors";
+import { categories, packageTypes, productPictures, products } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { ROLES } from "@/lib/permissions";
@@ -13,14 +13,17 @@ import { PICTURE_ERROR, readPicture } from "@/lib/pictures";
 import {
   CATEGORY_NAME_MAX_LENGTH,
   FEED_CODE_MAX_LENGTH,
-  PACKAGE_TYPES,
+  formatQuantity,
+  MAX_STOCK_QUANTITY,
+  PACKAGE_TYPE_MAX_LENGTH,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
   PRODUCT_NAME_MAX_LENGTH,
-  type PackageType,
 } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
-import { nairaAmount, optionalText } from "@/lib/validation";
+import { balanceReason, nairaAmount, optionalText } from "@/lib/validation";
 import { hasProductHistory } from "./queries";
+
+const PACKAGE_TYPE_ERROR = "Choose how the product is packaged.";
 
 const productDetails = {
   name: z
@@ -28,7 +31,7 @@ const productDetails = {
     .trim()
     .min(1, "Enter the product name.")
     .max(PRODUCT_NAME_MAX_LENGTH, `Keep the name under ${PRODUCT_NAME_MAX_LENGTH} characters.`),
-  feedCode: optionalText(FEED_CODE_MAX_LENGTH, "feed code"),
+  feedCode: optionalText(FEED_CODE_MAX_LENGTH, "product code"),
   description: z
     .string()
     .trim()
@@ -44,7 +47,7 @@ const productDetails = {
     .positive()
     .nullish()
     .transform((value) => value ?? null),
-  packageType: z.enum(PACKAGE_TYPES, "Choose how the product is packaged."),
+  packageType: z.string().min(1, PACKAGE_TYPE_ERROR),
   purchasePrice: nairaAmount("Enter a valid purchase price, like 12,500.00."),
   salesPrice: nairaAmount("Enter a valid selling price, like 12,500.00."),
 };
@@ -67,15 +70,45 @@ const categoryInput = z.object({
     .max(CATEGORY_NAME_MAX_LENGTH, `Keep the name under ${CATEGORY_NAME_MAX_LENGTH} characters.`),
 });
 
+const PACKAGE_TYPE_PATTERN = /^[a-z0-9][a-z0-9 -]*[a-z]$/;
+const PLURAL_PATTERN = /[^s]s$/;
+
+const packageTypeInput = z.object({
+  name: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Enter the package type.")
+    .max(PACKAGE_TYPE_MAX_LENGTH, `Keep the package type under ${PACKAGE_TYPE_MAX_LENGTH} characters.`)
+    .regex(PACKAGE_TYPE_PATTERN, "Use letters and numbers, ending with a letter, like tray or plastic box.")
+    .refine((name) => !PLURAL_PATTERN.test(name), "Type the name for one, like tray instead of trays.")
+    .transform((name) => name.replace(/\s+/g, " ")),
+});
+
+const stockInput = z.object({
+  expectedStock: z.number().int().nonnegative(),
+  newStock: z
+    .string()
+    .trim()
+    .regex(/^(\d+|\d{1,3}(,\d{3})+)$/, "Enter a whole number, like 120. Use 0 if there is none.")
+    .transform((value) => Number(value.replaceAll(",", "")))
+    .refine((value) => value <= MAX_STOCK_QUANTITY, "That number is too large."),
+  reason: balanceReason,
+});
+
+export type StockInput = z.input<typeof stockInput>;
+
 const DUPLICATE_NAME_ERROR = "A product with this name already exists.";
-const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this feed code.";
+const DUPLICATE_FEED_CODE_ERROR = "Another product already uses this product code.";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can change products.";
+const ARCHIVED_STOCK_ERROR = "This product is archived. Restore it before editing its stock.";
+const STOCK_SUPER_ADMIN_ONLY_ERROR = "Only a super admin can edit stock.";
 const MISSING_PRODUCT_ERROR = "This product no longer exists.";
 
 export type ProductOption = {
   id: number;
   name: string;
-  packageType: PackageType;
+  packageType: string;
   salesPriceKobo: number;
   stockQuantity: number;
   purchasePriceKobo?: number;
@@ -160,6 +193,9 @@ export async function createProduct(
     if (isUniqueViolation(error, "products_feed_code_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { feedCode: DUPLICATE_FEED_CODE_ERROR } };
     }
+    if (isForeignKeyViolation(error, "products_package_type_package_types_name_fk")) {
+      return { ok: false, error: "Check the product details.", fieldErrors: { packageType: PACKAGE_TYPE_ERROR } };
+    }
     throw error;
   }
 }
@@ -196,6 +232,7 @@ export async function updateProduct(
           packageType: products.packageType,
           purchasePriceKobo: products.purchasePriceKobo,
           salesPriceKobo: products.salesPriceKobo,
+          stockQuantity: products.stockQuantity,
         })
         .from(products)
         .where(eq(products.id, productId))
@@ -203,9 +240,9 @@ export async function updateProduct(
       if (!current) throw new ProductRejectedError(MISSING_PRODUCT_ERROR);
 
       if (next.packageType !== current.packageType) {
-        if (await hasProductHistory(productId, tx)) {
+        if (current.stockQuantity > 0 || (await hasProductHistory(productId, tx))) {
           throw new ProductRejectedError("Check the product details.", {
-            packageType: "This product has been bought or sold, so its package can't change.",
+            packageType: "This product has stock or has been bought or sold, so its package can't change.",
           });
         }
       }
@@ -261,6 +298,9 @@ export async function updateProduct(
     if (isUniqueViolation(error, "products_feed_code_lower_unique")) {
       return { ok: false, error: "Check the product details.", fieldErrors: { feedCode: DUPLICATE_FEED_CODE_ERROR } };
     }
+    if (isForeignKeyViolation(error, "products_package_type_package_types_name_fk")) {
+      return { ok: false, error: "Check the product details.", fieldErrors: { packageType: PACKAGE_TYPE_ERROR } };
+    }
     throw error;
   }
 }
@@ -294,6 +334,58 @@ export async function setProductArchived(
       changes: { archived: { from: !archive, to: archive } },
     });
   });
+
+  refresh();
+  return { ok: true, data: null };
+}
+
+export async function editProductStock(productId: number, input: StockInput): Promise<ActionResult<null>> {
+  const currentUser = await getCurrentUser();
+  if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: STOCK_SUPER_ADMIN_ONLY_ERROR };
+  if (!isProductId(productId)) return { ok: false, error: MISSING_PRODUCT_ERROR };
+
+  const parsed = stockInput.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Check the stock details.", fieldErrors: toFieldErrors(parsed.error) };
+  }
+  const { expectedStock, newStock, reason } = parsed.data;
+
+  try {
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          stockQuantity: products.stockQuantity,
+          packageType: products.packageType,
+          archivedAt: products.archivedAt,
+        })
+        .from(products)
+        .where(eq(products.id, productId))
+        .for("update");
+      if (!current) throw new ProductRejectedError(MISSING_PRODUCT_ERROR);
+      if (current.archivedAt) throw new ProductRejectedError(ARCHIVED_STOCK_ERROR);
+      if (current.stockQuantity !== expectedStock) {
+        throw new ProductRejectedError(
+          `The stock changed to ${formatQuantity(current.stockQuantity, current.packageType)} while this was open. Check your count and enter it again.`,
+        );
+      }
+      if (newStock === current.stockQuantity) {
+        throw new ProductRejectedError("Check the stock details.", { newStock: "This is already the stock." });
+      }
+
+      await tx.update(products).set({ stockQuantity: newStock }).where(eq(products.id, productId));
+      await recordAudit(tx, {
+        actorId: currentUser.id,
+        action: AUDIT_ACTIONS.productStockEdited,
+        entityType: "product",
+        entityId: productId,
+        changes: { stockQuantity: { from: current.stockQuantity, to: newStock }, reason },
+      });
+    });
+  } catch (error) {
+    if (!(error instanceof ProductRejectedError)) throw error;
+    refresh();
+    return { ok: false, error: error.message, fieldErrors: error.fieldErrors };
+  }
 
   refresh();
   return { ok: true, data: null };
@@ -337,4 +429,34 @@ export async function createCategory(
     }
     throw error;
   }
+}
+
+export async function createPackageType(
+  input: z.input<typeof packageTypeInput>,
+): Promise<ActionResult<{ name: string }>> {
+  const currentUser = await getCurrentUser();
+  const parsed = packageTypeInput.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Check the package type.", fieldErrors: toFieldErrors(parsed.error) };
+  }
+
+  await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(packageTypes)
+      .values({ name: parsed.data.name, createdById: currentUser.id })
+      .onConflictDoNothing({ target: packageTypes.name })
+      .returning({ id: packageTypes.id });
+    if (!created) return;
+
+    await recordAudit(tx, {
+      actorId: currentUser.id,
+      action: AUDIT_ACTIONS.packageTypeCreated,
+      entityType: "package_type",
+      entityId: created.id,
+      changes: parsed.data,
+    });
+  });
+
+  refresh();
+  return { ok: true, data: parsed.data };
 }

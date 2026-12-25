@@ -5,7 +5,7 @@ import { formatNairaInput } from "@/lib/money";
 import { productPictureUrl } from "@/lib/products";
 import { requireSuperAdmin } from "@/lib/session";
 import { ProductForm } from "../../product-form";
-import { getCategoryOptions, getProduct, hasProductHistory } from "../../queries";
+import { getCategoryOptions, getPackageTypes, getProduct, hasProductHistory } from "../../queries";
 
 export const metadata: Metadata = { title: "Edit product" };
 
@@ -16,9 +16,10 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
   const productId = Number((await params).id);
   if (!Number.isSafeInteger(productId) || productId < 1) notFound();
 
-  const [product, categories, hasHistory] = await Promise.all([
+  const [product, categories, packageTypes, hasHistory] = await Promise.all([
     getProduct(productId),
     getCategoryOptions(),
+    getPackageTypes(),
     hasProductHistory(productId),
   ]);
   if (!product) notFound();
@@ -29,11 +30,13 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
       <PageHeader title={`Edit ${product.name}`} description="Changes apply to new sales. Past sales keep their prices." />
       <ProductForm
         categories={categories}
+        packageTypes={packageTypes}
+        stockNote="To correct the stock, use Edit stock on the product page. Purchases and sales change it by themselves."
         cancelHref={`/products/${productId}`}
         existingProduct={{
           id: productId,
           pictureUrl: product.pictureUpdatedAt ? productPictureUrl(productId, product.pictureUpdatedAt) : null,
-          canChangePackage: !hasHistory,
+          canChangePackage: !hasHistory && product.stockQuantity === 0,
         }}
         initialValues={{
           name: product.name,

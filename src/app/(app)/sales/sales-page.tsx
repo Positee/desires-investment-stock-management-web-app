@@ -25,7 +25,7 @@ import { ROLES } from "@/lib/permissions";
 import { formatReceiptNumber, formatSaleNumber } from "@/lib/sales";
 import { getCurrentUser } from "@/lib/session";
 import { getCustomerOptions } from "../customers/queries";
-import { getProductOptions } from "../products/queries";
+import { getPackageTypes, getProductOptions } from "../products/queries";
 import { NewSaleDialog } from "./new-sale-dialog";
 import { getSalesPage, SALES_PAGE_SIZE } from "./queries";
 import { SaleBalanceActions } from "./sale-balance-actions";
@@ -38,10 +38,11 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
   const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const page = parsePageParam((await searchParams).page);
 
-  const [{ rows, totalSales }, customers, products] = await Promise.all([
+  const [{ rows, totalSales }, customers, products, packageTypes] = await Promise.all([
     getSalesPage(page),
     getCustomerOptions(),
     getProductOptions(),
+    getPackageTypes(),
   ]);
 
   return (
@@ -149,7 +150,7 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
         pageCount={Math.ceil(totalSales / SALES_PAGE_SIZE)}
       />
 
-      <NewSaleDialog customers={customers} products={products} />
+      <NewSaleDialog customers={customers} products={products} packageTypes={packageTypes} />
     </div>
   );
 }

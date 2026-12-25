@@ -19,6 +19,7 @@ import { ROLES } from "@/lib/permissions";
 import { formatQuantity } from "@/lib/products";
 import { getCurrentUser } from "@/lib/session";
 import { getInventory } from "../queries";
+import { EditStockButton } from "../edit-stock-button";
 import { StockStatusBadge } from "../stock-status-badge";
 
 export const metadata: Metadata = { title: "Inventory" };
@@ -27,7 +28,7 @@ export const instant = false;
 
 export default async function InventoryPage() {
   const currentUser = await getCurrentUser();
-  const canSeeCost = currentUser.role === ROLES.superAdmin;
+  const isSuperAdmin = currentUser.role === ROLES.superAdmin;
   const inventory = await getInventory();
 
   return (
@@ -47,11 +48,16 @@ export default async function InventoryPage() {
               <tr>
                 <th scope="col" className={headerCellClasses}>Product</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>In stock</th>
-                {canSeeCost && (
+                {isSuperAdmin && (
                   <th scope="col" className={`${headerCellClasses} text-right`}>Cost price</th>
                 )}
                 <th scope="col" className={`${headerCellClasses} text-right`}>Selling price</th>
                 <th scope="col" className={headerCellClasses}>Status</th>
+                {isSuperAdmin && (
+                  <th scope="col" className={headerCellClasses}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
@@ -68,13 +74,26 @@ export default async function InventoryPage() {
                   <td data-label="In stock" className={numberCellClasses}>
                     {formatQuantity(product.stockQuantity, product.packageType)}
                   </td>
-                  {canSeeCost && (
+                  {isSuperAdmin && (
                     <td data-label="Cost price" className={numberCellClasses}>{formatKobo(product.purchasePriceKobo)}</td>
                   )}
                   <td data-label="Selling price" className={numberCellClasses}>{formatKobo(product.salesPriceKobo)}</td>
                   <td data-label="Status" className={cellClasses}>
                     <StockStatusBadge stockQuantity={product.stockQuantity} isArchived={false} />
                   </td>
+                  {isSuperAdmin && (
+                    <td className={cellClasses}>
+                      <EditStockButton
+                        isCompact
+                        product={{
+                          id: product.id,
+                          name: product.name,
+                          packageType: product.packageType,
+                          stockQuantity: product.stockQuantity,
+                        }}
+                      />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

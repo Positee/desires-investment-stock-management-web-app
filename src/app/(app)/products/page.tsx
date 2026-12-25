@@ -94,7 +94,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           name="q"
           label="Search"
           type="search"
-          placeholder="Name, feed code or PRD-0001"
+          placeholder="Name, product code or PRD-0001"
           enterKeyHint="search"
           defaultValue={search}
         />

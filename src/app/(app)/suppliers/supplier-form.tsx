@@ -1,16 +1,17 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmailField, PhoneField } from "@/components/ui/checked-text-field";
 import { Combobox } from "@/components/ui/combobox";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
+import { useSavedForm, type SavedFormControls } from "@/components/use-saved-form";
 import type { FieldErrors } from "@/lib/action-result";
 import { SUPPLIER_DESCRIPTION_MAX_LENGTH, SUPPLIER_NOTES_MAX_LENGTH } from "@/lib/suppliers";
 import { NewProductPanel } from "../new-product-panel";
+import { withCreatedOptions } from "../product-lines-editor";
 import { PictureField, type PictureChoice } from "../products/picture-field";
 import { createSupplierProfile, updateSupplier } from "./actions";
 
@@ -37,6 +38,7 @@ type ProductChoice = { id: number; name: string };
 type SupplierFormProps = {
   initialValues: SupplierFormValues;
   products: ProductChoice[];
+  packageTypes: string[];
   cancelHref: string;
   currentLogoUrl?: string | null;
   supplierId?: number;
@@ -55,22 +57,30 @@ const emptyContactDraft = (): SupplierContactDraft => ({
   email: "",
 });
 
-export function SupplierForm({
+export function SupplierForm(props: SupplierFormProps) {
+  const { formKey, controls } = useSavedForm({ resetOnOpen: props.supplierId !== undefined });
+  return <SupplierFormFields key={formKey} {...props} {...controls} />;
+}
+
+function SupplierFormFields({
   initialValues,
   products,
+  packageTypes,
   cancelHref,
   currentLogoUrl = null,
   supplierId,
-}: SupplierFormProps) {
-  const router = useRouter();
+  isSaving,
+  setIsSaving,
+  openAfterSave,
+}: SupplierFormProps & SavedFormControls) {
   const [values, setValues] = useState(initialValues);
   const [logo, setLogo] = useState<PictureChoice>("keep");
-  const [productChoices, setProductChoices] = useState(products);
+  const [createdProducts, setCreatedProducts] = useState<ProductChoice[]>([]);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
+  const productChoices = withCreatedOptions(products, createdProducts);
   const productNames = new Map(productChoices.map((product) => [product.id, product.name]));
   const selectedProductIds = new Set(values.productIds);
 
@@ -112,7 +122,7 @@ export function SupplierForm({
         setIsSaving(false);
         return;
       }
-      router.push(`/suppliers/${result.data.id}`);
+      openAfterSave(`/suppliers/${result.data.id}`);
     } catch {
       setFormError("The supplier wasn't saved. Check your connection and try again.");
       setIsSaving(false);
@@ -276,12 +286,11 @@ export function SupplierForm({
         {isAddingProduct && (
           <NewProductPanel
             idPrefix="supplier-new-product"
+            packageTypes={packageTypes}
             note="New products start at zero stock until a purchase is recorded."
             onCancel={() => setIsAddingProduct(false)}
             onCreated={(created) => {
-              setProductChoices((current) =>
-                [...current, { id: created.id, name: created.name }].sort((a, b) => a.name.localeCompare(b.name)),
-              );
+              setCreatedProducts((current) => [...current, { id: created.id, name: created.name }]);
               addProduct(created.id);
               setIsAddingProduct(false);
             }}

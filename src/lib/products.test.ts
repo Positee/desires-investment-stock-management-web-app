@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatProductCode, parseProductCode, summariseStock } from "./products";
+import { formatProductCode, formatQuantity, parseProductCode, summariseStock } from "./products";
 
 describe("product codes", () => {
   it("pads the product id to four digits", () => {
@@ -40,5 +40,19 @@ describe("stock totals", () => {
 
   it("returns zeros when no product matches", () => {
     expect(summariseStock([])).toEqual({ totalProducts: 0, costKobo: 0, sellingKobo: 0, quantities: [] });
+  });
+});
+
+describe("quantities", () => {
+  it("writes one package without a plural", () => {
+    expect(formatQuantity(1, "box")).toBe("1 box");
+  });
+
+  it("writes regular plurals", () => {
+    expect(formatQuantity(1200, "bag")).toBe("1,200 bags");
+    expect(formatQuantity(2, "tray")).toBe("2 trays");
+    expect(formatQuantity(2, "box")).toBe("2 boxes");
+    expect(formatQuantity(0, "bunch")).toBe("0 bunches");
+    expect(formatQuantity(3, "plastic jelly")).toBe("3 plastic jellies");
   });
 });

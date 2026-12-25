@@ -2,21 +2,21 @@
 
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
 import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import type { FieldErrors } from "@/lib/action-result";
-import { formatPackageType, PACKAGE_TYPES, type PackageType } from "@/lib/products";
 import { createProduct, type ProductOption } from "./products/actions";
+import { PackageTypeField } from "./products/package-type-field";
 
 type NewProductPanelProps = {
   idPrefix: string;
+  packageTypes: string[];
   note?: string;
   onCreated: (product: ProductOption) => void;
   onCancel: () => void;
 };
 
-export function NewProductPanel({ idPrefix, note, onCreated, onCancel }: NewProductPanelProps) {
+export function NewProductPanel({ idPrefix, packageTypes, note, onCreated, onCancel }: NewProductPanelProps) {
   const [name, setName] = useState("");
   const [packageType, setPackageType] = useState("");
   const [purchasePrice, setPurchasePrice] = useState("");
@@ -30,7 +30,7 @@ export function NewProductPanel({ idPrefix, note, onCreated, onCancel }: NewProd
     try {
       const result = await createProduct({
         name,
-        packageType: packageType as PackageType,
+        packageType,
         purchasePrice,
         salesPrice,
       });
@@ -72,22 +72,13 @@ export function NewProductPanel({ idPrefix, note, onCreated, onCancel }: NewProd
           error={fieldErrors.name}
           autoFocus
         />
-        <SelectField
+        <PackageTypeField
           id={`${idPrefix}-package`}
-          label="Sold per"
+          packageTypes={packageTypes}
           value={packageType}
-          onChange={(event) => setPackageType(event.target.value)}
+          onChange={setPackageType}
           error={fieldErrors.packageType}
-        >
-          <option value="" disabled>
-            Choose a package
-          </option>
-          {PACKAGE_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {formatPackageType(type)}
-            </option>
-          ))}
-        </SelectField>
+        />
         <MoneyField
           id={`${idPrefix}-purchase-price`}
           label="Purchase price"

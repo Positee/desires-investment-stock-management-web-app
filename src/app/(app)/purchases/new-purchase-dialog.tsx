@@ -8,10 +8,11 @@ import { NewPurchaseForm } from "./new-purchase-form";
 type NewPurchaseDialogProps = {
   suppliers: SupplierOption[];
   products: ProductOption[];
+  packageTypes: string[];
   defaultSupplierId: number | null;
 };
 
-export function NewPurchaseDialog({ suppliers, products, defaultSupplierId }: NewPurchaseDialogProps) {
+export function NewPurchaseDialog({ suppliers, products, packageTypes, defaultSupplierId }: NewPurchaseDialogProps) {
   return (
     <RecordDialog
       openPath="/purchases/new"
@@ -23,6 +24,7 @@ export function NewPurchaseDialog({ suppliers, products, defaultSupplierId }: Ne
         <NewPurchaseForm
           initialSuppliers={suppliers}
           initialProducts={products}
+          packageTypes={packageTypes}
           defaultSupplierId={defaultSupplierId}
           onCancel={onCancel}
           registerCloseGuard={registerCloseGuard}
