@@ -146,12 +146,12 @@ async function profitabilitySheet(range: ReportRange) {
   const { rows, summary } = await getProfitabilityReport(range);
   return {
     name: "Profitability",
-    columns: [text("Product", 32), text("Sold per"), text("Quantity sold"), money("Sales"), money("Cost"), money("Profit")],
+    columns: [text("Product", 32), text("Product code"), text("Sold per"), text("Quantity sold"), money("Sales"), money("Cost"), money("Profit")],
     rows: [
-      ...rows.map((row) => [row.name, row.packageType, row.quantity, row.salesKobo, row.costKobo, row.profitKobo]),
-      ["Discounts given", "", "", -summary.discountKobo, null, -summary.discountKobo],
-      ["Totals", "", summary.quantity, summary.salesKobo - summary.discountKobo, summary.costKobo, summary.profitKobo],
-      ["Transport charged, not in the totals", "", "", summary.transportKobo, null, null],
+      ...rows.map((row) => [row.name, row.feedCode, row.packageType, row.quantity, row.salesKobo, row.costKobo, row.profitKobo]),
+      ["Discounts given", "", "", "", -summary.discountKobo, null, -summary.discountKobo],
+      ["Totals", "", "", summary.quantity, summary.salesKobo - summary.discountKobo, summary.costKobo, summary.profitKobo],
+      ["Transport charged, not in the totals", "", "", "", summary.transportKobo, null, null],
     ],
   };
 }
