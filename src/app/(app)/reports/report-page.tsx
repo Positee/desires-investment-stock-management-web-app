@@ -71,7 +71,7 @@ export async function ReportPage({ kind, title, description, range, stats, isEmp
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className={`${tableClasses} ${denseTableClasses} md:min-w-3xl print:min-w-0 print:text-xs`}>{children}</table>
+          <table className={`${tableClasses} ${denseTableClasses} md:min-w-3xl print:min-w-0 print:text-xs print:[&_td]:px-1.5 print:[&_th]:px-1.5`}>{children}</table>
         </div>
       )}
     </div>

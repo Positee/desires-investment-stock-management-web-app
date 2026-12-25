@@ -127,6 +127,7 @@ export async function getProfitabilityReport({ from, to }: ReportRange) {
       .select({
         id: products.id,
         name: products.name,
+        feedCode: products.feedCode,
         packageType: products.packageType,
         quantity: sql`sum(${saleItems.quantity})`.mapWith(Number),
         salesKobo: sql`sum(${saleItems.lineTotalKobo})`.mapWith(Number),
