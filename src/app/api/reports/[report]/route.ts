@@ -118,6 +118,7 @@ async function stockSheet() {
     name: "Active stock",
     columns: [
       text("Product", 32),
+      text("Product code"),
       text("Sold per"),
       text("In stock"),
       money("Cost price"),
@@ -128,6 +129,7 @@ async function stockSheet() {
     rows: [
       ...rows.map((row) => [
         row.name,
+        row.feedCode,
         row.packageType,
         row.stockQuantity,
         row.purchasePriceKobo,
@@ -135,7 +137,7 @@ async function stockSheet() {
         row.costValueKobo,
         row.salesValueKobo,
       ]),
-      ["Totals", "", summary.quantity, null, null, summary.costValueKobo, summary.salesValueKobo],
+      ["Totals", "", "", summary.quantity, null, null, summary.costValueKobo, summary.salesValueKobo],
     ],
   };
 }
