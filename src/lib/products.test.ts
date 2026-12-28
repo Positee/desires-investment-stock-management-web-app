@@ -54,5 +54,7 @@ describe("quantities", () => {
     expect(formatQuantity(2, "box")).toBe("2 boxes");
     expect(formatQuantity(0, "bunch")).toBe("0 bunches");
     expect(formatQuantity(3, "plastic jelly")).toBe("3 plastic jellies");
+    expect(formatQuantity(5, "kg")).toBe("5 kg");
+    expect(formatQuantity(10, "ml")).toBe("10 ml");
   });
 });

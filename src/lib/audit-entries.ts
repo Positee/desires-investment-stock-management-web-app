@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { CUSTOMER_TYPE_LABELS, CUSTOMER_TYPES, type CustomerType } from "./customers";
 import { formatIsoDate } from "./dates";
+import { expenseTypeLabel, formatExpenseQuantity, formatExpenseReference } from "./expenses";
 import { formatBasisPoints, formatKobo } from "./money";
 import { formatPackageType, formatProductCode } from "./products";
 import { formatPurchaseReference } from "./purchases";
 import { formatSaleNumber } from "./sales";
-import { formatStaffCode } from "./staff";
+import { formatStaffCode, staffDepartmentLabel } from "./staff";
 
 export const AUDIT_ACTIONS = {
   accountCreated: "account.created",
@@ -18,6 +19,8 @@ export const AUDIT_ACTIONS = {
   customerCreated: "customer.created",
   customerRestored: "customer.restored",
   customerUpdated: "customer.updated",
+  expenseCreated: "expense.created",
+  expenseDeleted: "expense.deleted",
   packageTypeCreated: "package_type.created",
   productArchived: "product.archived",
   productCreated: "product.created",
@@ -49,6 +52,7 @@ export const AUDIT_ENTITY_TYPES = [
   "category",
   "package_type",
   "staff",
+  "expense",
   "account",
   "company",
 ] as const;
@@ -64,6 +68,7 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
   category: "Categories",
   package_type: "Package types",
   staff: "Staff records",
+  expense: "Expenses",
   account: "User accounts",
   company: "Settings",
 };
@@ -246,7 +251,19 @@ const staffDetails = {
   guarantorAddress: z.string().nullable(),
   guarantorPhone: z.string().nullable(),
   salaryKobo: kobo,
+  department: z.string().nullish(),
+  loanKobo: kobo.optional(),
 };
+
+const expenseChanges = z.object({
+  expenseDate: z.string(),
+  recipient: z.string(),
+  expenseType: z.string(),
+  description: z.string().nullish(),
+  quantity: z.number(),
+  rateKobo: kobo,
+  totalKobo: kobo,
+});
 
 const staffCreatedChanges = z.object(staffDetails);
 
@@ -262,6 +279,8 @@ const staffUpdatedChanges = z
     guarantorAddress: changeOf(staffDetails.guarantorAddress),
     guarantorPhone: changeOf(staffDetails.guarantorPhone),
     salaryKobo: changeOf(staffDetails.salaryKobo),
+    department: changeOf(z.string().nullable()),
+    loanKobo: changeOf(kobo),
   })
   .partial();
 
@@ -322,6 +341,11 @@ type ParsedAuditEntry =
   | { action: typeof AUDIT_ACTIONS.packageTypeCreated; entityId: number; changes: z.infer<typeof packageTypeChanges> }
   | { action: typeof AUDIT_ACTIONS.staffCreated; entityId: number; changes: z.infer<typeof staffCreatedChanges> }
   | { action: typeof AUDIT_ACTIONS.staffUpdated; entityId: number; changes: z.infer<typeof staffUpdatedChanges> }
+  | {
+      action: typeof AUDIT_ACTIONS.expenseCreated | typeof AUDIT_ACTIONS.expenseDeleted;
+      entityId: number;
+      changes: z.infer<typeof expenseChanges>;
+    }
   | { action: typeof AUDIT_ACTIONS.companyUpdated; entityId: number; changes: z.infer<typeof companyUpdatedChanges> }
   | { action: AccountAction; entityId: string; changes: z.infer<typeof accountChanges> }
   | { action: "unreadable"; storedAction: string; entityId: string; changes: unknown };
@@ -351,6 +375,8 @@ const CHANGE_SCHEMAS = {
   [AUDIT_ACTIONS.packageTypeCreated]: packageTypeChanges,
   [AUDIT_ACTIONS.staffCreated]: staffCreatedChanges,
   [AUDIT_ACTIONS.staffUpdated]: staffUpdatedChanges,
+  [AUDIT_ACTIONS.expenseCreated]: expenseChanges,
+  [AUDIT_ACTIONS.expenseDeleted]: expenseChanges,
   [AUDIT_ACTIONS.companyUpdated]: companyUpdatedChanges,
   [AUDIT_ACTIONS.accountCreated]: accountChanges,
   [AUDIT_ACTIONS.accountDisabled]: accountChanges,
@@ -396,6 +422,8 @@ const STAFF_FIELD_LABELS = {
   guarantorName: "Guarantor",
   guarantorAddress: "Guarantor address",
   guarantorPhone: "Guarantor phone",
+  department: "Department",
+  loanKobo: "Loan",
   salaryKobo: "Salary",
 } as const;
 
@@ -632,9 +660,10 @@ function formatSupplierField(_field: keyof typeof SUPPLIER_FIELD_LABELS, value: 
   return value === null || value === "" ? NONE : String(value);
 }
 
-function formatStaffField(field: keyof typeof STAFF_FIELD_LABELS, value: string | number | null) {
-  if (value === null || value === "") return NONE;
-  if (field === "salaryKobo") return formatKobo(Number(value));
+function formatStaffField(field: keyof typeof STAFF_FIELD_LABELS, value: string | number | null | undefined) {
+  if (value === undefined || value === null || value === "") return NONE;
+  if (field === "department") return staffDepartmentLabel(String(value));
+  if (field === "salaryKobo" || field === "loanKobo") return formatKobo(Number(value));
   if (field === "dateOfBirth") return formatIsoDate(String(value));
   return String(value);
 }
@@ -933,6 +962,26 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         { label: formatStaffCode(entry.entityId), href: `/staff/${entry.entityId}/edit` },
         describeFieldChanges(entry.changes, STAFF_FIELD_LABELS, formatStaffField),
       );
+
+    case AUDIT_ACTIONS.expenseCreated:
+    case AUDIT_ACTIONS.expenseDeleted: {
+      const { changes } = entry;
+      return {
+        activity: entry.action === AUDIT_ACTIONS.expenseCreated ? "Expense recorded" : "Expense deleted",
+        record: { label: formatExpenseReference(entry.entityId), href: "/expenses" },
+        summary: `${changes.recipient} · ${expenseTypeLabel(changes.expenseType)} · ${formatKobo(changes.totalKobo)}`,
+        details: [
+          { label: "Date", value: formatIsoDate(changes.expenseDate) },
+          { label: "Recipient", value: changes.recipient },
+          { label: "Type", value: expenseTypeLabel(changes.expenseType) },
+          { label: "Description", value: changes.description || NONE },
+          { label: "Quantity", value: formatExpenseQuantity(changes.quantity) },
+          { label: "Rate", value: formatKobo(changes.rateKobo) },
+          { label: "Total", value: formatKobo(changes.totalKobo) },
+        ],
+        lines: [],
+      };
+    }
 
     case AUDIT_ACTIONS.companyUpdated: {
       const { defaultSupplierId, ...fieldChanges } = entry.changes;

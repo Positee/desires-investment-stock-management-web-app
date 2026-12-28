@@ -6,10 +6,8 @@ import { LinkedRow } from "@/components/ui/linked-row";
 import { PageHeader } from "@/components/ui/page-header";
 import { PaginationNav, parsePageParam } from "@/components/ui/pagination-nav";
 import {
-  amountDueCellClasses,
   cellClasses,
   denseTableClasses,
-  desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
   primaryCellClasses,
@@ -74,65 +72,67 @@ export async function SalesPage({ searchParams }: SalesPageProps) {
         />
       ) : (
         <div className={tableWrapperClasses}>
-          <table className={`${tableClasses} ${denseTableClasses} md:min-w-4xl`}>
+          <table className={`${tableClasses} ${denseTableClasses} md:min-w-[780px]`}>
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Sale</th>
-                <th scope="col" className={headerCellClasses}>Date</th>
                 <th scope="col" className={headerCellClasses}>Customer</th>
-                <th scope="col" className={`${headerCellClasses} text-right`}>Items</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
-                <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
-                <th scope="col" className={`${headerCellClasses} text-right`}>Credit owed</th>
-                <th scope="col" className={headerCellClasses}>Payment / receipt</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Balance</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Actions</th>
               </tr>
             </thead>
             <tbody className={tableBodyClasses}>
               {rows.map((sale) => (
                 <LinkedRow key={sale.id} href={`/sales/${sale.id}`}>
-                  <td className={`${primaryCellClasses} font-medium whitespace-nowrap`}>
-                    <Link href={`/sales/${sale.id}`} className={rowLinkClasses}>
+                  <td className={`${primaryCellClasses} whitespace-nowrap`}>
+                    <Link href={`/sales/${sale.id}`} className={`font-semibold text-brand-espresso ${rowLinkClasses}`}>
                       {formatSaleNumber(sale.id)}
                     </Link>
-                    <span className="block text-xs text-brand-brown">
-                      {formatReceiptNumber(sale.saleDate, sale.dailySequence)}
-                    </span>
-                  </td>
-                  <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>
-                    <span>
-                      {formatIsoDate(sale.saleDate)}
-                      <span className="block text-xs text-brand-brown">by {sale.recordedBy}</span>
+                    <span className="mt-0.5 block text-xs text-brand-brown whitespace-nowrap">
+                      {formatReceiptNumber(sale.saleDate, sale.dailySequence)} · {formatIsoDate(sale.saleDate)} ·{" "}
+                      {sale.itemCount} {sale.itemCount === 1 ? "item" : "items"}
                     </span>
                   </td>
                   <td data-label="Customer" className={cellClasses}>
-                    <Link
-                      href={`/customers/${sale.customerId}`}
-                      className="rounded-md hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
-                    >
-                      {sale.customerName}
-                    </Link>
+                    <div>
+                      <Link
+                        href={`/customers/${sale.customerId}`}
+                        className={`font-medium text-brand-espresso ${rowLinkClasses}`}
+                      >
+                        {sale.customerName}
+                      </Link>
+                      <span className="mt-0.5 block text-xs text-brand-brown">by {sale.recordedBy}</span>
+                    </div>
                   </td>
-                  <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{sale.itemCount}</td>
-                  <td data-label="Total" className={`${numberCellClasses} font-medium`}>{formatKobo(sale.totalKobo)}</td>
+                  <td data-label="Total" className={`${numberCellClasses} font-semibold text-brand-espresso`}>
+                    {formatKobo(sale.totalKobo)}
+                  </td>
                   <td data-label="Paid" className={numberCellClasses}>{formatKobo(sale.amountPaidKobo)}</td>
-                  <td data-label="Due" className={amountDueCellClasses(sale.amountDueKobo)}>
-                    {sale.amountDueKobo > 0 ? formatKobo(sale.amountDueKobo) : "—"}
+                  <td data-label="Balance" className={numberCellClasses}>
+                    {sale.amountDueKobo > 0 ? (
+                      <span className="inline-flex rounded-full bg-status-warning/10 px-2.5 py-1 text-xs font-medium text-status-warning tabular-nums whitespace-nowrap">
+                        {formatKobo(sale.amountDueKobo)} due
+                      </span>
+                    ) : sale.creditKobo > 0 ? (
+                      <span className="inline-flex rounded-full bg-brand-orange/15 px-2.5 py-1 text-xs font-medium text-brand-espresso tabular-nums whitespace-nowrap">
+                        {formatKobo(sale.creditKobo)} credit
+                      </span>
+                    ) : (
+                      <span className="inline-flex rounded-full bg-status-success/10 px-2.5 py-1 text-xs font-medium text-status-success whitespace-nowrap">
+                        {sale.creditClearedKobo > 0 ? "Paid · credit cleared" : "Paid"}
+                      </span>
+                    )}
                   </td>
-                  <td
-                    data-label="Credit owed"
-                    className={`${numberCellClasses} ${sale.creditKobo > 0 ? "font-medium text-status-warning" : "text-brand-espresso/40"}`}
-                  >
-                    {sale.creditKobo > 0 ? formatKobo(sale.creditKobo) : sale.creditClearedKobo > 0 ? "Cleared" : "—"}
-                  </td>
-                  <td data-row-actions className="px-4 py-3 max-md:p-0 max-md:pt-1">
-                    <div className="flex flex-col items-start gap-2 max-md:flex-row max-md:flex-wrap max-md:items-center">
+                  <td data-row-actions className="px-4 py-3.5 text-right align-middle max-md:p-0 max-md:pt-1">
+                    <div className="flex items-center justify-end gap-2 whitespace-nowrap max-md:flex-wrap max-md:justify-start">
                       {isSuperAdmin && sale.status === "completed" && <SaleBalanceActions sale={sale} isCompact />}
                       <Link
                         href={`/sales/${sale.id}/receipt`}
-                        className={`font-medium whitespace-nowrap text-brand-brown underline-offset-4 ${rowLinkClasses}`}
+                        className={`inline-flex h-8 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-brand-brown hover:bg-brand-espresso/5 hover:text-brand-espresso ${rowLinkClasses}`}
                       >
-                        Reprint receipt
+                        Receipt
                       </Link>
                     </div>
                   </td>

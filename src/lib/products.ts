@@ -16,6 +16,9 @@ export const PICTURE_CONTENT_TYPE = "image/jpeg";
 const PRODUCT_CODE_PREFIX = "PRD-";
 const PRODUCT_CODE_PATTERN = /^prd-?0*(\d{1,9})$/i;
 
+/** Units written as short symbols: shown as typed and never pluralised. */
+const UNIT_SYMBOLS = new Set(["kg", "g", "l", "ml", "lb", "m", "cm", "mt", "ltr"]);
+
 function pluralise(word: string) {
   if (/(s|x|z|ch|sh)$/.test(word)) return `${word}es`;
   if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
@@ -23,7 +26,8 @@ function pluralise(word: string) {
 }
 
 export function formatQuantity(quantity: number, packageType: string) {
-  return `${quantity.toLocaleString("en-NG")} ${quantity === 1 ? packageType : pluralise(packageType)}`;
+  const unit = quantity === 1 || UNIT_SYMBOLS.has(packageType) ? packageType : pluralise(packageType);
+  return `${quantity.toLocaleString("en-NG")} ${unit}`;
 }
 
 type PackageStock = {
@@ -44,6 +48,7 @@ export function summariseStock(packages: PackageStock[]) {
 }
 
 export function formatPackageType(packageType: string) {
+  if (!packageType || UNIT_SYMBOLS.has(packageType)) return packageType;
   return packageType[0].toUpperCase() + packageType.slice(1);
 }
 

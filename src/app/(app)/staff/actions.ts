@@ -23,8 +23,8 @@ export async function saveStaffRecord(staffId: number | null, input: StaffInput)
   if (!parsed.success) {
     return { ok: false, error: "Check the staff details.", fieldErrors: toFieldErrors(parsed.error) };
   }
-  const { salary, ...details } = parsed.data;
-  const next = { ...details, salaryKobo: salary };
+  const { salary, loan, ...details } = parsed.data;
+  const next = { ...details, salaryKobo: salary, loanKobo: loan };
 
   return db.transaction(async (tx) => {
     if (staffId === null) {

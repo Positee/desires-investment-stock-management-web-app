@@ -4,13 +4,20 @@ import { useState, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PhoneField } from "@/components/ui/checked-text-field";
+import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import { useSavedForm, type SavedFormControls } from "@/components/use-saved-form";
 import type { FieldErrors } from "@/lib/action-result";
 import { businessToday } from "@/lib/dates";
-import { STAFF_ADDRESS_MAX_LENGTH, STAFF_NAME_MAX_LENGTH, STAFF_QUALIFICATION_MAX_LENGTH } from "@/lib/staff";
+import {
+  STAFF_ADDRESS_MAX_LENGTH,
+  STAFF_DEPARTMENT_LABELS,
+  STAFF_DEPARTMENTS,
+  STAFF_NAME_MAX_LENGTH,
+  STAFF_QUALIFICATION_MAX_LENGTH,
+} from "@/lib/staff";
 import { saveStaffRecord } from "./actions";
 import type { StaffInput } from "./staff-input";
 
@@ -74,12 +81,36 @@ function StaffFormFields({
           error={fieldErrors.name}
           maxLength={STAFF_NAME_MAX_LENGTH}
         />
+        <SelectField
+          id="staff-department"
+          name="department"
+          label="Department"
+          defaultValue={initialValues.department}
+          error={fieldErrors.department}
+        >
+          <option value="" disabled>
+            Choose a department
+          </option>
+          {STAFF_DEPARTMENTS.map((department) => (
+            <option key={department} value={department}>
+              {STAFF_DEPARTMENT_LABELS[department]}
+            </option>
+          ))}
+        </SelectField>
         <MoneyField
           id="staff-salary"
           name="salary"
-          label="Salary"
+          label="Monthly salary"
           defaultValue={initialValues.salary}
           error={fieldErrors.salary}
+        />
+        <MoneyField
+          id="staff-loan"
+          name="loan"
+          label="Loan owed (optional)"
+          defaultValue={initialValues.loan}
+          error={fieldErrors.loan}
+          hint="Outstanding loan balance. Shown on the staff list report."
         />
         <PhoneField
           id="staff-phone"

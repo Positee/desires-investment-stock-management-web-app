@@ -1,6 +1,6 @@
-import { businessToday, parseIsoDate, startOfWeek } from "./dates";
+import { businessToday, parseIsoDate, startOfQuarter, startOfWeek } from "./dates";
 
-export const REPORT_KINDS = ["sales", "purchases", "stock", "profitability"] as const;
+export const REPORT_KINDS = ["sales", "purchases", "stock", "profitability", "expenses", "staff"] as const;
 
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
@@ -20,9 +20,11 @@ export function readReportRange(from: RangeParam, to: RangeParam, today = busine
 
 export function listQuickRanges(today = businessToday()) {
   return [
-    { label: "This week", from: startOfWeek(today), to: today },
-    { label: "This month", from: `${today.slice(0, 7)}-01`, to: today },
-    { label: "This year", from: `${today.slice(0, 4)}-01-01`, to: today },
+    { label: "Daily", from: today, to: today },
+    { label: "Weekly", from: startOfWeek(today), to: today },
+    { label: "Monthly", from: `${today.slice(0, 7)}-01`, to: today },
+    { label: "Quarterly", from: startOfQuarter(today), to: today },
+    { label: "Yearly", from: `${today.slice(0, 4)}-01-01`, to: today },
   ];
 }
 
