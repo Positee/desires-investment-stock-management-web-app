@@ -1,11 +1,14 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, ilike, isNotNull, isNull, max, or, sum } from "drizzle-orm";
+import { and, asc, between, count, desc, eq, exists, ilike, inArray, isNotNull, isNull, max, or, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  customers,
   productPictures,
   products,
   purchaseItems,
   purchases,
+  saleItems,
+  sales,
   supplierContacts,
   supplierLogos,
   supplierProducts,
@@ -13,6 +16,7 @@ import {
   user,
 } from "@/db/schema";
 import { toPhoneSearch } from "@/lib/phone";
+import type { ReportRange } from "@/lib/reports";
 
 export const SUPPLIERS_PAGE_SIZE = 20;
 const RECENT_PURCHASES_LIMIT = 20;
@@ -255,4 +259,104 @@ export async function getSupplierLogo(supplierId: number) {
     .from(supplierLogos)
     .where(eq(supplierLogos.supplierId, supplierId));
   return logo?.data;
+}
+
+export async function getSupplierPurchasesInRange(supplierId: number, { from, to }: ReportRange) {
+  const rows = await db
+    .select({
+      id: purchases.id,
+      purchaseDate: purchases.purchaseDate,
+      totalKobo: purchases.totalKobo,
+      amountPaidKobo: purchases.amountPaidKobo,
+      amountDueKobo: purchases.amountDueKobo,
+      creditKobo: purchases.creditKobo,
+      itemCount: count(purchaseItems.id),
+      itemsList: sql<string>`string_agg(${products.name} || ' × ' || ${purchaseItems.quantity}, ', ' order by ${purchaseItems.id})`,
+    })
+    .from(purchases)
+    .leftJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
+    .leftJoin(products, eq(purchaseItems.productId, products.id))
+    .where(
+      and(
+        eq(purchases.supplierId, supplierId),
+        eq(purchases.status, "completed"),
+        between(purchases.purchaseDate, from, to),
+      ),
+    )
+    .groupBy(purchases.id)
+    .orderBy(desc(purchases.purchaseDate), desc(purchases.id));
+
+  const summary = {
+    purchaseCount: rows.length,
+    totalKobo: 0,
+    amountPaidKobo: 0,
+    amountDueKobo: 0,
+    creditKobo: 0,
+  };
+  for (const row of rows) {
+    summary.totalKobo += row.totalKobo;
+    summary.amountPaidKobo += row.amountPaidKobo;
+    summary.amountDueKobo += row.amountDueKobo;
+    summary.creditKobo += row.creditKobo;
+  }
+  return { rows, summary };
+}
+
+/**
+ * Completed sales in the given period for products this supplier either lists or has delivered.
+ */
+export async function getSupplierProductSalesInRange(supplierId: number, { from, to }: ReportRange) {
+  const [offered, bought] = await Promise.all([
+    db
+      .select({ productId: supplierProducts.productId })
+      .from(supplierProducts)
+      .where(eq(supplierProducts.supplierId, supplierId)),
+    db
+      .selectDistinct({ productId: purchaseItems.productId })
+      .from(purchaseItems)
+      .innerJoin(purchases, eq(purchaseItems.purchaseId, purchases.id))
+      .where(and(eq(purchases.supplierId, supplierId), eq(purchases.status, "completed"))),
+  ]);
+  const productIds = [...new Set([...offered, ...bought].map((row) => row.productId))];
+  if (productIds.length === 0) {
+    return { rows: [], summary: { saleCount: 0, quantity: 0, revenueKobo: 0 } };
+  }
+
+  const rows = await db
+    .select({
+      id: sales.id,
+      saleDate: sales.saleDate,
+      customerId: sales.customerId,
+      customerName: customers.name,
+      quantity: sum(saleItems.quantity).mapWith(Number),
+      revenueKobo: sum(saleItems.lineTotalKobo).mapWith(Number),
+      itemsList: sql<string>`string_agg(${products.name} || ' × ' || ${saleItems.quantity}, ', ' order by ${saleItems.id})`,
+    })
+    .from(saleItems)
+    .innerJoin(sales, eq(saleItems.saleId, sales.id))
+    .innerJoin(customers, eq(sales.customerId, customers.id))
+    .innerJoin(products, eq(saleItems.productId, products.id))
+    .where(
+      and(
+        eq(sales.status, "completed"),
+        inArray(saleItems.productId, productIds),
+        between(sales.saleDate, from, to),
+      ),
+    )
+    .groupBy(sales.id, sales.customerId, customers.name)
+    .orderBy(desc(sales.saleDate), desc(sales.id));
+
+  const normalized = rows.map((row) => ({
+    ...row,
+    quantity: row.quantity ?? 0,
+    revenueKobo: row.revenueKobo ?? 0,
+  }));
+  return {
+    rows: normalized,
+    summary: {
+      saleCount: normalized.length,
+      quantity: normalized.reduce((total, row) => total + row.quantity, 0),
+      revenueKobo: normalized.reduce((total, row) => total + row.revenueKobo, 0),
+    },
+  };
 }

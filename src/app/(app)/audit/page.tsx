@@ -71,6 +71,8 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
           <ExportMenu
             path="/api/audit"
             query={filterQuery}
+            formats={["csv"]}
+            compactPdf
             printNote={totalEntries > rows.length ? "Covers this page only" : undefined}
           />
         }

@@ -25,6 +25,8 @@ export default async function NewStaffPage() {
           guarantorAddress: "",
           guarantorPhone: "",
           salary: "",
+          department: "",
+          loan: "",
         }}
       />
     </div>

@@ -22,11 +22,13 @@ describe("readReportRange", () => {
 });
 
 describe("listQuickRanges", () => {
-  it("runs from the start of the week, month and year to today", () => {
+  it("runs from the start of the day, week, month, quarter and year to today", () => {
     expect(listQuickRanges("2026-12-24")).toEqual([
-      { label: "This week", from: "2026-12-21", to: "2026-12-24" },
-      { label: "This month", from: "2026-12-01", to: "2026-12-24" },
-      { label: "This year", from: "2026-01-01", to: "2026-12-24" },
+      { label: "Daily", from: "2026-12-24", to: "2026-12-24" },
+      { label: "Weekly", from: "2026-12-21", to: "2026-12-24" },
+      { label: "Monthly", from: "2026-12-01", to: "2026-12-24" },
+      { label: "Quarterly", from: "2026-10-01", to: "2026-12-24" },
+      { label: "Yearly", from: "2026-01-01", to: "2026-12-24" },
     ]);
   });
 });

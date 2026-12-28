@@ -3,6 +3,7 @@ import {
   Factory,
   LayoutDashboard,
   Package,
+  Receipt,
   ScrollText,
   Settings,
   ShoppingCart,
@@ -49,6 +50,7 @@ export const mainNavItems: NavItem[] = [
   },
   { label: "Customers", href: "/customers", icon: Users },
   { label: "Suppliers", href: "/suppliers", icon: Factory },
+  { label: "Expenses", href: "/expenses", icon: Receipt },
 ];
 
 export const superAdminNavItems: NavItem[] = [
@@ -60,6 +62,8 @@ export const superAdminNavItems: NavItem[] = [
       { label: "Purchases", href: "/reports/purchases" },
       { label: "Stock", href: "/reports/stock" },
       { label: "Profitability", href: "/reports/profitability" },
+      { label: "Expenses", href: "/reports/expenses" },
+      { label: "Staff list", href: "/reports/staff" },
     ],
   },
   { label: "Audit log", href: "/audit", icon: ScrollText },

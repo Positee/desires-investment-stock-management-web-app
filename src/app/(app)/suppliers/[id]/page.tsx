@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Package, Pencil, Truck } from "lucide-react";
+import { ArrowLeft, Package, Pencil } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { LinkedRow } from "@/components/ui/linked-row";
 import {
-  amountDueCellClasses,
   cellClasses,
-  desktopOnlyCellClasses,
   headerCellClasses,
   numberCellClasses,
   primaryCellClasses,
@@ -23,18 +20,20 @@ import { formatIsoDate, toBusinessDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
 import { ROLES } from "@/lib/permissions";
 import { formatProductCode, formatQuantity } from "@/lib/products";
-import { formatPurchaseReference } from "@/lib/purchases";
+import { readReportRange } from "@/lib/reports";
 import { getCurrentUser } from "@/lib/session";
 import { ArchiveButton } from "../../archive-button";
 import { ProductThumbnail } from "../../products/product-thumbnail";
 import { setSupplierArchived } from "../actions";
 import {
-  getRecentSupplierPurchases,
   getSupplier,
   getSupplierBoughtProducts,
   getSupplierContacts,
   getSupplierOfferedProducts,
+  getSupplierProductSalesInRange,
+  getSupplierPurchasesInRange,
 } from "../queries";
+import { SupplierActivity } from "./supplier-activity";
 
 export const metadata: Metadata = { title: "Supplier" };
 
@@ -63,17 +62,20 @@ function EmailLink({ email }: { email: string | null }) {
   );
 }
 
-export default async function SupplierPage({ params }: PageProps<"/suppliers/[id]">) {
+export default async function SupplierPage({ params, searchParams }: PageProps<"/suppliers/[id]">) {
   const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const supplierId = Number((await params).id);
   if (!Number.isSafeInteger(supplierId) || supplierId < 1) notFound();
+  const query = await searchParams;
+  const range = readReportRange(query.from, query.to);
 
-  const [supplier, contacts, offeredProducts, boughtProducts, recentPurchases] = await Promise.all([
+  const [supplier, contacts, offeredProducts, boughtProducts, periodPurchases, periodSales] = await Promise.all([
     getSupplier(supplierId),
     getSupplierContacts(supplierId),
     getSupplierOfferedProducts(supplierId),
     getSupplierBoughtProducts(supplierId),
-    getRecentSupplierPurchases(supplierId),
+    getSupplierPurchasesInRange(supplierId, range),
+    getSupplierProductSalesInRange(supplierId, range),
   ]);
   if (!supplier) notFound();
 
@@ -297,64 +299,12 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
             )}
           </section>
 
-          <section aria-labelledby="supplier-purchases-heading" className="flex flex-col gap-4">
-            <h2 id="supplier-purchases-heading" className={sectionHeadingClasses}>
-              Recent purchases
-            </h2>
-            {recentPurchases.length === 0 ? (
-              <EmptyState
-                icon={Truck}
-                title="No purchases yet"
-                description="Purchases from this supplier will show up here."
-                action={<ButtonLink href="/purchases/new">Record a purchase</ButtonLink>}
-              />
-            ) : (
-              <div className={tableWrapperClasses}>
-                <table className={`${tableClasses} md:min-w-xl`}>
-                  <thead className={tableHeadClasses}>
-                    <tr>
-                      <th scope="col" className={headerCellClasses}>Reference</th>
-                      <th scope="col" className={`${headerCellClasses} text-right`}>Items</th>
-                      <th scope="col" className={`${headerCellClasses} text-right`}>Total</th>
-                      <th scope="col" className={`${headerCellClasses} text-right`}>Paid</th>
-                      <th scope="col" className={`${headerCellClasses} text-right`}>Due</th>
-                    </tr>
-                  </thead>
-                  <tbody className={tableBodyClasses}>
-                    {recentPurchases.map((purchase) => (
-                      <LinkedRow key={purchase.id} href={`/purchases/${purchase.id}`}>
-                        <td className={`${primaryCellClasses} font-medium whitespace-nowrap`}>
-                          <Link href={`/purchases/${purchase.id}`} className={rowLinkClasses}>
-                            {formatPurchaseReference(purchase.id)}
-                          </Link>
-                          <span className="block text-xs font-normal text-brand-brown">
-                            {formatIsoDate(purchase.purchaseDate)}
-                          </span>
-                        </td>
-                        <td className={`${desktopOnlyCellClasses} text-right tabular-nums`}>{purchase.itemCount}</td>
-                        <td data-label="Total" className={`${numberCellClasses} font-medium`}>
-                          {formatKobo(purchase.totalKobo)}
-                        </td>
-                        <td data-label="Paid" className={numberCellClasses}>
-                          {formatKobo(purchase.amountPaidKobo)}
-                        </td>
-                        <td data-label="Due" className={amountDueCellClasses(purchase.amountDueKobo)}>
-                          <span>
-                            {purchase.amountDueKobo > 0 ? formatKobo(purchase.amountDueKobo) : "—"}
-                            {purchase.creditKobo > 0 && (
-                              <span className="block text-xs font-medium text-status-warning">
-                                {formatKobo(purchase.creditKobo)} credit
-                              </span>
-                            )}
-                          </span>
-                        </td>
-                      </LinkedRow>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          <SupplierActivity
+            supplierId={supplier.id}
+            range={range}
+            purchases={periodPurchases}
+            sales={periodSales}
+          />
         </div>
       </div>
     </div>

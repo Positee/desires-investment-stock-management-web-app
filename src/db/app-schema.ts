@@ -5,6 +5,7 @@ import {
   check,
   customType,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -19,7 +20,9 @@ import {
 import { BALANCE_ENTRY_KINDS } from "../lib/balances";
 import { COMPANY_SETTINGS_ID } from "../lib/company";
 import { CUSTOMER_TYPES, DEFAULT_CUSTOMER_TYPE } from "../lib/customers";
+import { EXPENSE_TYPES } from "../lib/expenses";
 import { MAX_PICTURE_BYTES } from "../lib/products";
+import { STAFF_DEPARTMENTS } from "../lib/staff";
 import { user } from "./auth-schema";
 
 const timestamps = {
@@ -38,6 +41,8 @@ export const customerTypeEnum = pgEnum("customer_type", CUSTOMER_TYPES);
 export const saleStatusEnum = pgEnum("sale_status", ["completed", "voided"]);
 export const purchaseStatusEnum = pgEnum("purchase_status", ["completed", "voided"]);
 export const balanceEntryKindEnum = pgEnum("balance_entry_kind", BALANCE_ENTRY_KINDS);
+export const expenseTypeEnum = pgEnum("expense_type", EXPENSE_TYPES);
+export const staffDepartmentEnum = pgEnum("staff_department", STAFF_DEPARTMENTS);
 
 export const customers = pgTable(
   "customers",
@@ -448,12 +453,43 @@ export const staffRecords = pgTable(
     guarantorAddress: text("guarantor_address"),
     guarantorPhone: text("guarantor_phone"),
     salaryKobo: kobo("salary_kobo"),
+    department: staffDepartmentEnum("department"),
+    loanKobo: kobo("loan_kobo").default(0),
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id),
     ...timestamps,
   },
-  (table) => [check("staff_records_salary_non_negative", sql`${table.salaryKobo} >= 0`)],
+  (table) => [
+    index("staff_records_department_idx").on(table.department),
+    check("staff_records_salary_non_negative", sql`${table.salaryKobo} >= 0`),
+    check("staff_records_loan_non_negative", sql`${table.loanKobo} >= 0`),
+  ],
+);
+
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    expenseDate: date("expense_date").notNull(),
+    recipient: text("recipient").notNull(),
+    expenseType: expenseTypeEnum("expense_type").notNull(),
+    description: text("description"),
+    quantity: doublePrecision("quantity").notNull().default(1),
+    rateKobo: kobo("rate_kobo"),
+    totalKobo: kobo("total_kobo"),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    index("expenses_expense_date_idx").on(table.expenseDate),
+    index("expenses_expense_type_idx").on(table.expenseType),
+    check("expenses_quantity_positive", sql`${table.quantity} > 0`),
+    check("expenses_rate_non_negative", sql`${table.rateKobo} >= 0`),
+    check("expenses_total_positive", sql`${table.totalKobo} > 0`),
+  ],
 );
 
 export const companySettings = pgTable(

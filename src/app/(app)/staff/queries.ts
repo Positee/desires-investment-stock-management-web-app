@@ -15,6 +15,8 @@ const staffColumns = {
   guarantorAddress: staffRecords.guarantorAddress,
   guarantorPhone: staffRecords.guarantorPhone,
   salaryKobo: staffRecords.salaryKobo,
+  department: staffRecords.department,
+  loanKobo: staffRecords.loanKobo,
 };
 
 export function getStaffRecords() {

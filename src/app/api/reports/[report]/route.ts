@@ -1,16 +1,20 @@
 import type { NextRequest } from "next/server";
+import { getExpensesReport } from "@/app/(app)/expenses/queries";
 import {
   getProfitabilityReport,
   getPurchasesReport,
   getSalesReport,
   getStockReport,
 } from "@/app/(app)/reports/queries";
+import { getStaffRecords } from "@/app/(app)/staff/queries";
 import { businessToday, formatBusinessDateTime } from "@/lib/dates";
+import { expenseTypeLabel, formatExpenseReference } from "@/lib/expenses";
 import { exportResponse } from "@/lib/export-response";
 import { moneyColumn as money, readExportFormat, textColumn as text } from "@/lib/exports";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { readReportRange, REPORT_KINDS, type ReportRange } from "@/lib/reports";
 import { formatSaleNumber } from "@/lib/sales";
+import { formatMonth, formatStaffCode, parseMonth, STAFF_DEPARTMENTS, staffDepartmentLabel } from "@/lib/staff";
 import { requireSuperAdmin } from "@/lib/session";
 
 async function salesSheet(range: ReportRange) {
@@ -156,11 +160,79 @@ async function profitabilitySheet(range: ReportRange) {
   };
 }
 
+async function expensesSheet(range: ReportRange) {
+  const { rows, totalKobo } = await getExpensesReport(range);
+  return {
+    name: "Expenses",
+    columns: [
+      text("Reference"),
+      text("Date"),
+      text("Recipient", 28),
+      text("Type", 18),
+      text("Description", 40),
+      text("Quantity", 12),
+      money("Rate"),
+      money("Total"),
+    ],
+    rows: [
+      ...rows.map((row) => [
+        formatExpenseReference(row.id),
+        row.expenseDate,
+        row.recipient,
+        expenseTypeLabel(row.expenseType),
+        row.description ?? "",
+        row.quantity,
+        row.rateKobo,
+        row.totalKobo,
+      ]),
+      ["Totals", "", "", "", "", "", null, totalKobo],
+    ],
+  };
+}
+
+async function staffSheet(_range: ReportRange, params: URLSearchParams) {
+  const month = parseMonth(params.get("month"), businessToday().slice(0, 7));
+  const deptParam = params.get("department");
+  const department = STAFF_DEPARTMENTS.find((value) => value === deptParam) ?? null;
+  const monthLabel = formatMonth(month);
+  const everyone = await getStaffRecords();
+  const staff = everyone
+    .filter((person) => !department || person.department === department)
+    .sort((a, b) => (a.department ?? "~").localeCompare(b.department ?? "~") || a.name.localeCompare(b.name));
+  const totalLoan = staff.reduce((sum, person) => sum + person.loanKobo, 0);
+  const totalSalary = staff.reduce((sum, person) => sum + person.salaryKobo, 0);
+
+  return {
+    name: "Staff list",
+    columns: [
+      text("Date", 18),
+      text("Code", 12),
+      text("Name", 28),
+      text("Department", 16),
+      money("Loan"),
+      money("Salary"),
+    ],
+    rows: [
+      ...staff.map((person) => [
+        monthLabel,
+        formatStaffCode(person.id),
+        person.name,
+        staffDepartmentLabel(person.department),
+        person.loanKobo,
+        person.salaryKobo,
+      ]),
+      ["Totals", "", "", "", totalLoan, totalSalary],
+    ],
+  };
+}
+
 const SHEETS = {
   sales: salesSheet,
   purchases: purchasesSheet,
   stock: stockSheet,
   profitability: profitabilitySheet,
+  expenses: expensesSheet,
+  staff: staffSheet,
 };
 
 export async function GET(request: NextRequest, context: RouteContext<"/api/reports/[report]">) {
@@ -171,10 +243,15 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/repo
 
   const params = request.nextUrl.searchParams;
   const range = readReportRange(params.get("from"), params.get("to"));
-  const period = kind === "stock" ? businessToday() : `${range.from}-to-${range.to}`;
+  const period =
+    kind === "stock"
+      ? businessToday()
+      : kind === "staff"
+        ? parseMonth(params.get("month"), businessToday().slice(0, 7))
+        : `${range.from}-to-${range.to}`;
   return exportResponse(
     `${kind}-report-${period}`,
     readExportFormat(params.get("format")),
-    await SHEETS[kind](range),
+    await SHEETS[kind](range, params),
   );
 }
