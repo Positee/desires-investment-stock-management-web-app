@@ -3,6 +3,7 @@ import Image from "next/image";
 import { ChartColumn } from "lucide-react";
 import { ExportMenu } from "@/components/export-menu";
 import { DateRangeForm } from "@/components/date-range-form";
+import { PeriodNav } from "@/components/period-nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { denseTableClasses, tableClasses, tableWrapperClasses } from "@/components/ui/table-styles";
@@ -15,12 +16,24 @@ type ReportPageProps = {
   title: string;
   description: string;
   range?: ReportRange;
+  exportQuery?: Record<string, string>;
+  filters?: ReactNode;
   stats: { label: string; value: string }[];
   isEmpty: boolean;
   children: ReactNode;
 };
 
-export async function ReportPage({ kind, title, description, range, stats, isEmpty, children }: ReportPageProps) {
+export async function ReportPage({
+  kind,
+  title,
+  description,
+  range,
+  exportQuery = range,
+  filters,
+  stats,
+  isEmpty,
+  children,
+}: ReportPageProps) {
   const { companyName } = await getCompanyDetails();
   const period = range
     ? `${formatIsoDate(range.from)} to ${formatIsoDate(range.to)}`
@@ -46,13 +59,17 @@ export async function ReportPage({ kind, title, description, range, stats, isEmp
         title={title}
         description={`${description} ${period}.`}
         actions={
-          <ExportMenu path={`/api/reports/${kind}`} query={range} />
+          <ExportMenu path={`/api/reports/${kind}`} query={exportQuery} />
         }
       />
 
       {range && (
-        <DateRangeForm action={`/reports/${kind}`} range={range} submitLabel="Show report" />
+        <div className="flex flex-col gap-4 print:hidden">
+          <PeriodNav path={`/reports/${kind}`} range={range} />
+          <DateRangeForm action={`/reports/${kind}`} range={range} submitLabel="Show report" />
+        </div>
       )}
+      {filters}
 
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4 print:grid-flow-col print:auto-cols-fr print:grid-cols-none">
         {stats.map((stat) => (
@@ -67,7 +84,7 @@ export async function ReportPage({ kind, title, description, range, stats, isEmp
         <EmptyState
           icon={ChartColumn}
           title="Nothing to report"
-          description={range ? "There are no records in this date range." : "There are no active products yet."}
+          description={range ? "There are no records in this date range." : "There is nothing to show yet."}
         />
       ) : (
         <div className={tableWrapperClasses}>

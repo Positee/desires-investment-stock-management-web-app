@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   text,
@@ -19,7 +20,9 @@ import {
 import { BALANCE_ENTRY_KINDS } from "../lib/balances";
 import { COMPANY_SETTINGS_ID } from "../lib/company";
 import { CUSTOMER_TYPES, DEFAULT_CUSTOMER_TYPE } from "../lib/customers";
+import { EXPENSE_QUANTITY_DECIMALS, EXPENSE_TYPES } from "../lib/expenses";
 import { MAX_PICTURE_BYTES } from "../lib/products";
+import { STAFF_DEPARTMENTS } from "../lib/staff";
 import { user } from "./auth-schema";
 
 const timestamps = {
@@ -38,6 +41,8 @@ export const customerTypeEnum = pgEnum("customer_type", CUSTOMER_TYPES);
 export const saleStatusEnum = pgEnum("sale_status", ["completed", "voided"]);
 export const purchaseStatusEnum = pgEnum("purchase_status", ["completed", "voided"]);
 export const balanceEntryKindEnum = pgEnum("balance_entry_kind", BALANCE_ENTRY_KINDS);
+export const expenseTypeEnum = pgEnum("expense_type", EXPENSE_TYPES);
+export const staffDepartmentEnum = pgEnum("staff_department", STAFF_DEPARTMENTS);
 
 export const customers = pgTable(
   "customers",
@@ -447,13 +452,53 @@ export const staffRecords = pgTable(
     guarantorName: text("guarantor_name"),
     guarantorAddress: text("guarantor_address"),
     guarantorPhone: text("guarantor_phone"),
+    department: staffDepartmentEnum("department"),
     salaryKobo: kobo("salary_kobo"),
+    loanKobo: kobo("loan_kobo").default(0),
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id),
     ...timestamps,
   },
-  (table) => [check("staff_records_salary_non_negative", sql`${table.salaryKobo} >= 0`)],
+  (table) => [
+    check("staff_records_salary_non_negative", sql`${table.salaryKobo} >= 0`),
+    check("staff_records_loan_non_negative", sql`${table.loanKobo} >= 0`),
+  ],
+);
+
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    expenseDate: date("expense_date").notNull(),
+    expenseType: expenseTypeEnum("expense_type").notNull(),
+    recipient: text("recipient"),
+    staffId: integer("staff_id").references(() => staffRecords.id),
+    description: text("description"),
+    quantity: numeric("quantity", { precision: 10, scale: EXPENSE_QUANTITY_DECIMALS, mode: "number" }).notNull(),
+    rateKobo: kobo("rate_kobo"),
+    totalKobo: kobo("total_kobo"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedById: text("voided_by_id").references(() => user.id),
+    voidReason: text("void_reason"),
+    idempotencyKey: uuid("idempotency_key").notNull().unique(),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    ...timestamps,
+  },
+  (table) => [
+    index("expenses_expense_date_idx").on(table.expenseDate),
+    check("expenses_is_described", sql`${table.recipient} is not null or ${table.description} is not null`),
+    check("expenses_staff_only_on_loans", sql`${table.staffId} is null or ${table.expenseType} = 'loan'`),
+    check("expenses_quantity_positive", sql`${table.quantity} > 0`),
+    check("expenses_total_positive", sql`${table.totalKobo} > 0`),
+    check("expenses_total_matches", sql`${table.totalKobo} = round(${table.quantity} * ${table.rateKobo})`),
+    check(
+      "expenses_void_complete",
+      sql`(${table.voidedAt} is null) = (${table.voidReason} is null) and (${table.voidedAt} is null) = (${table.voidedById} is null)`,
+    ),
+  ],
 );
 
 export const companySettings = pgTable(

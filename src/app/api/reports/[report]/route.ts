@@ -1,17 +1,21 @@
 import type { NextRequest } from "next/server";
+import { getExpensesReport } from "@/app/(app)/expenses/queries";
 import {
   getProfitabilityReport,
   getPurchasesReport,
   getSalesReport,
   getStockReport,
 } from "@/app/(app)/reports/queries";
+import { getStaffReport } from "@/app/(app)/staff/queries";
 import { businessToday, formatBusinessDateTime } from "@/lib/dates";
+import { EXPENSE_TYPE_LABELS, formatExpenseReference } from "@/lib/expenses";
 import { exportResponse } from "@/lib/export-response";
 import { moneyColumn as money, readExportFormat, textColumn as text } from "@/lib/exports";
 import { formatPurchaseReference } from "@/lib/purchases";
 import { readReportRange, REPORT_KINDS, type ReportRange } from "@/lib/reports";
 import { formatSaleNumber } from "@/lib/sales";
 import { requireSuperAdmin } from "@/lib/session";
+import { formatStaffCode, formatStaffDepartment, readStaffDepartment } from "@/lib/staff";
 
 async function salesSheet(range: ReportRange) {
   const { rows, summary } = await getSalesReport(range);
@@ -156,11 +160,63 @@ async function profitabilitySheet(range: ReportRange) {
   };
 }
 
+async function expensesSheet(range: ReportRange) {
+  const { rows, totalKobo } = await getExpensesReport(range);
+  return {
+    name: "Expenses",
+    columns: [
+      text("Expense"),
+      text("Date"),
+      text("Recipient", 32),
+      text("Type"),
+      text("Description", 48),
+      text("Quantity"),
+      money("Rate"),
+      money("Total"),
+    ],
+    rows: [
+      ...rows.map((row) => [
+        formatExpenseReference(row.id),
+        row.expenseDate,
+        row.recipient,
+        EXPENSE_TYPE_LABELS[row.expenseType],
+        row.description,
+        row.quantity,
+        row.rateKobo,
+        row.totalKobo,
+      ]),
+      ["Totals", "", "", "", "", "", null, totalKobo],
+    ],
+  };
+}
+
+async function staffSheet(_range: ReportRange, params: URLSearchParams) {
+  const { rows, summary } = await getStaffReport(readStaffDepartment(params.get("department")));
+  const today = businessToday();
+  return {
+    name: "Staff list",
+    columns: [text("Date"), text("Staff code"), text("Name", 32), text("Department"), money("Loan"), money("Monthly salary")],
+    rows: [
+      ...rows.map((row) => [
+        today,
+        formatStaffCode(row.id),
+        row.name,
+        formatStaffDepartment(row.department),
+        row.loanKobo,
+        row.salaryKobo,
+      ]),
+      ["Totals", "", "", "", summary.loanKobo, summary.salaryKobo],
+    ],
+  };
+}
+
 const SHEETS = {
   sales: salesSheet,
   purchases: purchasesSheet,
   stock: stockSheet,
   profitability: profitabilitySheet,
+  expenses: expensesSheet,
+  staff: staffSheet,
 };
 
 export async function GET(request: NextRequest, context: RouteContext<"/api/reports/[report]">) {
@@ -171,10 +227,10 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/repo
 
   const params = request.nextUrl.searchParams;
   const range = readReportRange(params.get("from"), params.get("to"));
-  const period = kind === "stock" ? businessToday() : `${range.from}-to-${range.to}`;
+  const period = kind === "stock" || kind === "staff" ? businessToday() : `${range.from}-to-${range.to}`;
   return exportResponse(
     `${kind}-report-${period}`,
     readExportFormat(params.get("format")),
-    await SHEETS[kind](range),
+    await SHEETS[kind](range, params),
   );
 }
