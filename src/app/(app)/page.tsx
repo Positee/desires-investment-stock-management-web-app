@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Package, ShoppingCart, Truck, Users } from "lucide-react";
+import { Package, ReceiptText, ShoppingCart, Truck, Users } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { getCurrentUser } from "@/lib/session";
 import { DashboardTasks } from "./dashboard-tasks";
@@ -23,14 +23,20 @@ const quickActions = [
   {
     label: "Add product",
     description: "Create a new product with its prices.",
-    href: "/products",
+    href: "/products/new",
     icon: Package,
   },
   {
     label: "Add customer",
     description: "Save a new customer's details.",
-    href: "/customers",
+    href: "/customers/new",
     icon: Users,
+  },
+  {
+    label: "Record expense",
+    description: "Save money paid out, like fuel or repairs.",
+    href: "/expenses/new",
+    icon: ReceiptText,
   },
 ];
 

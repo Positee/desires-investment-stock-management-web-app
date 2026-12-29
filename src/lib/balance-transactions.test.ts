@@ -11,6 +11,7 @@ import { setCustomerArchived, writeOffCustomerBalance } from "@/app/(app)/custom
 import { editProductStock, updateProduct } from "@/app/(app)/products/actions";
 import { clearPurchaseCredit, createPurchase, recordPurchasePayment } from "@/app/(app)/purchases/actions";
 import { clearSaleCredit, recordSalePayment } from "@/app/(app)/sales/actions";
+import { saveStaffRecord } from "@/app/(app)/staff/actions";
 import { setSupplierArchived } from "@/app/(app)/suppliers/actions";
 
 const writes: { kind: "insert" | "update"; values: Record<string, unknown> }[] = [];
@@ -302,5 +303,35 @@ describe("editing stock", () => {
       fieldErrors: { newStock: expect.any(String) },
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("editing a staff loan", () => {
+  const input = {
+    name: "Ade Bello",
+    phone: "08031234567",
+    address: "Ikorodu",
+    dateOfBirth: "",
+    department: "poultry",
+    salary: "150,000",
+    loan: "30,000",
+  };
+
+  it("saves the new loan when nobody else changed it", async () => {
+    setUpDatabase([{ ...record, loanKobo: 5_000_000 }]);
+
+    expect(await saveStaffRecord(3, input, 5_000_000)).toMatchObject({ ok: true });
+    expect(writes[0]).toMatchObject({ kind: "update", values: { loanKobo: 3_000_000 } });
+    expect(writes[1].values).toMatchObject({ changes: { loanKobo: { from: 5_000_000, to: 3_000_000 } } });
+  });
+
+  it("refuses when the loan changed while the form was open", async () => {
+    setUpDatabase([{ ...record, loanKobo: 2_000_000 }]);
+
+    expect(await saveStaffRecord(3, input, 5_000_000)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("The loan changed to ₦20,000.00"),
+    });
+    expect(writes).toEqual([]);
   });
 });
