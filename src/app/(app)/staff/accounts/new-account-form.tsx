@@ -100,7 +100,7 @@ export function NewAccountForm({ staffWithoutAccounts }: NewAccountFormProps) {
           error={fieldErrors.staffId}
           hint={
             selectedStaff === NEW_STAFF
-              ? "Their staff record is created with the account. You can add guarantor details later."
+              ? "Their staff record is created with the account. You can add their department and guarantor later."
               : "Their name and phone number come from their staff record."
           }
           className="sm:col-span-2"

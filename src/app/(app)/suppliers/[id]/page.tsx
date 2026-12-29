@@ -24,6 +24,7 @@ import { formatKobo } from "@/lib/money";
 import { ROLES } from "@/lib/permissions";
 import { formatProductCode, formatQuantity } from "@/lib/products";
 import { formatPurchaseReference } from "@/lib/purchases";
+import { readReportRange } from "@/lib/reports";
 import { getCurrentUser } from "@/lib/session";
 import { ArchiveButton } from "../../archive-button";
 import { ProductThumbnail } from "../../products/product-thumbnail";
@@ -34,7 +35,10 @@ import {
   getSupplierBoughtProducts,
   getSupplierContacts,
   getSupplierOfferedProducts,
+  getSupplierPurchaseActivity,
+  getSupplierSalesActivity,
 } from "../queries";
+import { SupplierActivity } from "./supplier-activity";
 
 export const metadata: Metadata = { title: "Supplier" };
 
@@ -63,17 +67,29 @@ function EmailLink({ email }: { email: string | null }) {
   );
 }
 
-export default async function SupplierPage({ params }: PageProps<"/suppliers/[id]">) {
+export default async function SupplierPage({ params, searchParams }: PageProps<"/suppliers/[id]">) {
   const isSuperAdmin = (await getCurrentUser()).role === ROLES.superAdmin;
   const supplierId = Number((await params).id);
   if (!Number.isSafeInteger(supplierId) || supplierId < 1) notFound();
+  const query = await searchParams;
+  const range = readReportRange(query.from, query.to);
 
-  const [supplier, contacts, offeredProducts, boughtProducts, recentPurchases] = await Promise.all([
+  const [
+    supplier,
+    contacts,
+    offeredProducts,
+    boughtProducts,
+    recentPurchases,
+    purchaseActivity,
+    salesActivity,
+  ] = await Promise.all([
     getSupplier(supplierId),
     getSupplierContacts(supplierId),
     getSupplierOfferedProducts(supplierId),
     getSupplierBoughtProducts(supplierId),
     getRecentSupplierPurchases(supplierId),
+    getSupplierPurchaseActivity(supplierId, range),
+    isSuperAdmin ? getSupplierSalesActivity(supplierId, range) : null,
   ]);
   if (!supplier) notFound();
 
@@ -211,6 +227,13 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
         </div>
 
         <div className="flex min-w-0 flex-col gap-8">
+          <SupplierActivity
+            supplierId={supplier.id}
+            range={range}
+            purchases={purchaseActivity}
+            sales={salesActivity}
+          />
+
           <section aria-labelledby="supplier-offered-heading" className="flex flex-col gap-4">
             <h2 id="supplier-offered-heading" className={sectionHeadingClasses}>
               Products they supply

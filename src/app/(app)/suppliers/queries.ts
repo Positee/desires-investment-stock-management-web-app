@@ -1,11 +1,29 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, ilike, isNotNull, isNull, max, or, sum } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  or,
+  sum,
+} from "drizzle-orm";
 import { db } from "@/db";
 import {
   productPictures,
   products,
   purchaseItems,
   purchases,
+  saleItems,
+  sales,
   supplierContacts,
   supplierLogos,
   supplierProducts,
@@ -13,6 +31,7 @@ import {
   user,
 } from "@/db/schema";
 import { toPhoneSearch } from "@/lib/phone";
+import type { ReportRange } from "@/lib/reports";
 
 export const SUPPLIERS_PAGE_SIZE = 20;
 const RECENT_PURCHASES_LIMIT = 20;
@@ -228,6 +247,82 @@ export function getSupplierBoughtProducts(supplierId: number) {
     .groupBy(products.id, productPictures.updatedAt)
     .orderBy(desc(max(purchases.purchaseDate)), asc(products.name))
     .limit(BOUGHT_PRODUCTS_LIMIT);
+}
+
+export async function getSupplierPurchaseActivity(supplierId: number, { from, to }: ReportRange) {
+  const [activity] = await db
+    .select({
+      boughtKobo: sum(purchases.totalKobo).mapWith(Number),
+      paidKobo: sum(purchases.amountPaidKobo).mapWith(Number),
+      dueKobo: sum(purchases.amountDueKobo).mapWith(Number),
+      creditKobo: sum(purchases.creditKobo).mapWith(Number),
+      creditClearedKobo: sum(purchases.creditClearedKobo).mapWith(Number),
+      purchaseCount: count(),
+    })
+    .from(purchases)
+    .where(
+      and(
+        eq(purchases.supplierId, supplierId),
+        eq(purchases.status, "completed"),
+        between(purchases.purchaseDate, from, to),
+      ),
+    );
+  return {
+    boughtKobo: activity.boughtKobo ?? 0,
+    paidKobo: activity.paidKobo ?? 0,
+    dueKobo: activity.dueKobo ?? 0,
+    creditKobo: activity.creditKobo ?? 0,
+    creditClearedKobo: activity.creditClearedKobo ?? 0,
+    purchaseCount: activity.purchaseCount,
+  };
+}
+
+export async function getSupplierSalesActivity(supplierId: number, { from, to }: ReportRange) {
+  const suppliedProducts = or(
+    inArray(
+      saleItems.productId,
+      db
+        .select({ productId: supplierProducts.productId })
+        .from(supplierProducts)
+        .where(eq(supplierProducts.supplierId, supplierId)),
+    ),
+    inArray(
+      saleItems.productId,
+      db
+        .select({ productId: purchaseItems.productId })
+        .from(purchaseItems)
+        .innerJoin(purchases, eq(purchaseItems.purchaseId, purchases.id))
+        .where(and(eq(purchases.supplierId, supplierId), eq(purchases.status, "completed"))),
+    ),
+  );
+  const where = and(eq(sales.status, "completed"), between(sales.saleDate, from, to), suppliedProducts);
+
+  const [soldProducts, [{ saleCount }]] = await Promise.all([
+    db
+      .select({
+        id: products.id,
+        name: products.name,
+        packageType: products.packageType,
+        quantity: sum(saleItems.quantity).mapWith(Number),
+        soldKobo: sum(saleItems.lineTotalKobo).mapWith(Number),
+      })
+      .from(saleItems)
+      .innerJoin(sales, eq(saleItems.saleId, sales.id))
+      .innerJoin(products, eq(saleItems.productId, products.id))
+      .where(where)
+      .groupBy(products.id)
+      .orderBy(asc(products.name)),
+    db
+      .select({ saleCount: countDistinct(saleItems.saleId) })
+      .from(saleItems)
+      .innerJoin(sales, eq(saleItems.saleId, sales.id))
+      .where(where),
+  ]);
+  return {
+    products: soldProducts,
+    saleCount,
+    soldKobo: soldProducts.reduce((total, product) => total + product.soldKobo, 0),
+  };
 }
 
 export function getRecentSupplierPurchases(supplierId: number) {

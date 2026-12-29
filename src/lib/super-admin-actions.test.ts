@@ -8,6 +8,7 @@ vi.mock("@/db", () => ({ db: { transaction: mocks.transaction } }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => ({ id: "user-1", role: mocks.role }) }));
 
 import { setCustomerArchived, writeOffCustomerBalance } from "@/app/(app)/customers/actions";
+import { voidExpense } from "@/app/(app)/expenses/actions";
 import { editProductStock } from "@/app/(app)/products/actions";
 import { clearPurchaseCredit, recordPurchasePayment } from "@/app/(app)/purchases/actions";
 import { clearSaleCredit, recordSalePayment } from "@/app/(app)/sales/actions";
@@ -26,6 +27,7 @@ const actions = {
   clearSaleCredit: () => clearSaleCredit(1, 100, "Refunded"),
   clearPurchaseCredit: () => clearPurchaseCredit(1, 100, "Refunded"),
   writeOffCustomerBalance: () => writeOffCustomerBalance(1, 100, "Business closed"),
+  voidExpense: () => voidExpense(1, "Entered twice"),
   editProductStock: () => editProductStock(1, { expectedStock: 5, newStock: "8", reason: "Stock count" }),
   setCustomerArchived: () => setCustomerArchived(1, true),
   setSupplierArchived: () => setSupplierArchived(1, true),

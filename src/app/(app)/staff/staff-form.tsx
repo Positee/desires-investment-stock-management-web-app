@@ -4,13 +4,21 @@ import { useState, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PhoneField } from "@/components/ui/checked-text-field";
+import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { MoneyField } from "@/components/ui/money-field";
 import { TextField } from "@/components/ui/text-field";
 import { useSavedForm, type SavedFormControls } from "@/components/use-saved-form";
 import type { FieldErrors } from "@/lib/action-result";
 import { businessToday } from "@/lib/dates";
-import { STAFF_ADDRESS_MAX_LENGTH, STAFF_NAME_MAX_LENGTH, STAFF_QUALIFICATION_MAX_LENGTH } from "@/lib/staff";
+import { parseNairaToKobo } from "@/lib/money";
+import {
+  STAFF_ADDRESS_MAX_LENGTH,
+  STAFF_DEPARTMENT_LABELS,
+  STAFF_DEPARTMENTS,
+  STAFF_NAME_MAX_LENGTH,
+  STAFF_QUALIFICATION_MAX_LENGTH,
+} from "@/lib/staff";
 import { saveStaffRecord } from "./actions";
 import type { StaffInput } from "./staff-input";
 
@@ -33,6 +41,7 @@ function StaffFormFields({
   setIsSaving,
   openAfterSave,
 }: StaffFormProps & SavedFormControls) {
+  const [expectedLoanKobo] = useState(() => parseNairaToKobo(initialValues.loan) ?? 0);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -45,7 +54,7 @@ function StaffFormFields({
     setFieldErrors({});
 
     try {
-      const result = await saveStaffRecord(staffId ?? null, input);
+      const result = await saveStaffRecord(staffId ?? null, input, expectedLoanKobo);
       if (!result.ok) {
         setFormError(result.error);
         setFieldErrors(result.fieldErrors ?? {});
@@ -74,12 +83,34 @@ function StaffFormFields({
           error={fieldErrors.name}
           maxLength={STAFF_NAME_MAX_LENGTH}
         />
+        <SelectField
+          id="staff-department"
+          name="department"
+          label="Department"
+          defaultValue={initialValues.department}
+          error={fieldErrors.department}
+        >
+          <option value="">Not set</option>
+          {STAFF_DEPARTMENTS.map((department) => (
+            <option key={department} value={department}>
+              {STAFF_DEPARTMENT_LABELS[department]}
+            </option>
+          ))}
+        </SelectField>
         <MoneyField
           id="staff-salary"
           name="salary"
-          label="Salary"
+          label="Monthly salary"
           defaultValue={initialValues.salary}
           error={fieldErrors.salary}
+        />
+        <MoneyField
+          id="staff-loan"
+          name="loan"
+          label="Loan owed (optional)"
+          defaultValue={initialValues.loan}
+          error={fieldErrors.loan}
+          hint="What they still owe now. Update it when a loan is given or repaid."
         />
         <PhoneField
           id="staff-phone"

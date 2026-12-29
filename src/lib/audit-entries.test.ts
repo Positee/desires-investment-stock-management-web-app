@@ -343,6 +343,40 @@ describe("staff, account and company entries", () => {
     expect(view.summary).toBe("Salary: ₦150,000.00 → ₦180,000.00");
   });
 
+  it("still reads staff records added before departments and loans existed", () => {
+    const entry = parseAuditEntry({
+      action: "staff.created",
+      entityId: "3",
+      changes: {
+        name: "Ade Bello",
+        phone: "08031234567",
+        secondPhone: null,
+        address: "Ikorodu",
+        qualification: null,
+        dateOfBirth: null,
+        guarantorName: null,
+        guarantorAddress: null,
+        guarantorPhone: null,
+        salaryKobo: 15_000_000,
+      },
+    });
+
+    expect(describeAuditEntry(entry, names).details).toContainEqual({ label: "Department", value: "None" });
+  });
+
+  it("shows a department and loan change", () => {
+    const entry = parseAuditEntry({
+      action: "staff.updated",
+      entityId: "3",
+      changes: { department: { from: null, to: "poultry" }, loanKobo: { from: 0, to: 5_000_000 } },
+    });
+
+    expect(describeAuditEntry(entry, names).details).toEqual([
+      { label: "Department", value: "None → Poultry" },
+      { label: "Loan", value: "₦0.00 → ₦50,000.00" },
+    ]);
+  });
+
   it("reads account entries, whose ids are text", () => {
     const entry = parseAuditEntry({
       action: "account.disabled",
@@ -375,6 +409,41 @@ describe("staff, account and company entries", () => {
     });
 
     expect(describeAuditEntry(entry, names).summary).toBe("Changed tagline and phone");
+  });
+});
+
+describe("expense entries", () => {
+  it("shows who was paid, what for and how the total was reached", () => {
+    const entry = parseAuditEntry({
+      action: "expense.created",
+      entityId: "7",
+      changes: {
+        expenseDate: "2026-12-24",
+        expenseType: "security_fees",
+        recipient: "Ikorodu Security",
+        description: null,
+        quantity: 2.5,
+        rateKobo: 100_000,
+        totalKobo: 250_000,
+      },
+    });
+    const view = describeAuditEntry(entry, names);
+
+    expect(view.record).toEqual({ label: "EXP-000007" });
+    expect(view.summary).toBe("Ikorodu Security · Security fees · ₦2,500.00");
+    expect(view.details).toContainEqual({ label: "Quantity", value: "2.5" });
+  });
+
+  it("shows why an expense was voided", () => {
+    const entry = parseAuditEntry({
+      action: "expense.voided",
+      entityId: "7",
+      changes: { recipient: "Ikorodu Security", totalKobo: 250_000, reason: "Entered twice" },
+    });
+    const view = describeAuditEntry(entry, names);
+
+    expect(view.summary).toBe("₦2,500.00 to Ikorodu Security no longer counts");
+    expect(view.details).toEqual([{ label: "Reason", value: "Entered twice" }]);
   });
 });
 

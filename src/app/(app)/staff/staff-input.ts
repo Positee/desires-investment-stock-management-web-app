@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { STAFF_ADDRESS_MAX_LENGTH, STAFF_NAME_MAX_LENGTH, STAFF_QUALIFICATION_MAX_LENGTH } from "@/lib/staff";
+import {
+  STAFF_ADDRESS_MAX_LENGTH,
+  STAFF_DEPARTMENTS,
+  STAFF_NAME_MAX_LENGTH,
+  STAFF_QUALIFICATION_MAX_LENGTH,
+} from "@/lib/staff";
 import { nairaAmount, optionalPastDate, optionalPhone, optionalText, requiredPhone } from "@/lib/validation";
 
 export const staffInput = z.object({
@@ -20,7 +25,15 @@ export const staffInput = z.object({
   guarantorName: optionalText(STAFF_NAME_MAX_LENGTH, "guarantor's name"),
   guarantorAddress: optionalText(STAFF_ADDRESS_MAX_LENGTH, "guarantor's address"),
   guarantorPhone: optionalPhone,
+  department: z
+    .string()
+    .pipe(z.enum([...STAFF_DEPARTMENTS, ""], "Choose a department from the list."))
+    .transform((department) => department || null),
   salary: nairaAmount("Enter a salary like 150,000.00."),
+  loan: z
+    .string()
+    .transform((value) => value.trim() || "0")
+    .pipe(nairaAmount("Enter the loan they owe, like 50,000.00, or leave it empty.")),
 });
 
 export type StaffInput = z.input<typeof staffInput>;

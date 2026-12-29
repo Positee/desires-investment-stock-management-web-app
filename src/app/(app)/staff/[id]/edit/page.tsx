@@ -33,7 +33,9 @@ export default async function EditStaffPage({ params }: PageProps<"/staff/[id]/e
           guarantorName: staff.guarantorName ?? "",
           guarantorAddress: staff.guarantorAddress ?? "",
           guarantorPhone: staff.guarantorPhone ?? "",
+          department: staff.department ?? "",
           salary: formatNairaInput(staff.salaryKobo),
+          loan: staff.loanKobo > 0 ? formatNairaInput(staff.loanKobo) : "",
         }}
       />
     </div>

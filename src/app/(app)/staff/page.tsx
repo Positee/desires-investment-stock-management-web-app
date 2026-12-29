@@ -19,7 +19,7 @@ import {
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
 import { requireSuperAdmin } from "@/lib/session";
-import { formatStaffCode } from "@/lib/staff";
+import { formatStaffCode, formatStaffDepartment } from "@/lib/staff";
 import { getStaffRecords } from "./queries";
 
 export const metadata: Metadata = { title: "Staff records" };
@@ -36,10 +36,15 @@ export default async function StaffRecordsPage() {
         title="Staff records"
         description="Staff details, salaries and guarantors."
         actions={
-          <ButtonLink href="/staff/new">
-            <Plus className="size-5" aria-hidden />
-            Add staff
-          </ButtonLink>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/reports/staff" variant="secondary">
+              Staff list report
+            </ButtonLink>
+            <ButtonLink href="/staff/new">
+              <Plus className="size-5" aria-hidden />
+              Add staff
+            </ButtonLink>
+          </div>
         }
       />
 
@@ -56,12 +61,14 @@ export default async function StaffRecordsPage() {
             <thead className={tableHeadClasses}>
               <tr>
                 <th scope="col" className={headerCellClasses}>Name</th>
+                <th scope="col" className={headerCellClasses}>Department</th>
                 <th scope="col" className={headerCellClasses}>Phone</th>
                 <th scope="col" className={headerCellClasses}>Username</th>
                 <th scope="col" className={headerCellClasses}>Address</th>
                 <th scope="col" className={headerCellClasses}>Qualification</th>
                 <th scope="col" className={headerCellClasses}>Date of birth</th>
                 <th scope="col" className={headerCellClasses}>Guarantor</th>
+                <th scope="col" className={`${headerCellClasses} text-right`}>Loan</th>
                 <th scope="col" className={`${headerCellClasses} text-right`}>Salary</th>
               </tr>
             </thead>
@@ -74,6 +81,7 @@ export default async function StaffRecordsPage() {
                     </Link>
                     <span className="block text-xs text-brand-brown">{formatStaffCode(person.id)}</span>
                   </td>
+                  <td data-label="Department" className={cellClasses}>{formatStaffDepartment(person.department)}</td>
                   <td data-label="Phone" className={cellClasses}>
                     {[person.phone, person.secondPhone].filter(Boolean).join(", ")}
                   </td>
@@ -85,6 +93,9 @@ export default async function StaffRecordsPage() {
                   </td>
                   <td data-label="Guarantor" className={cellClasses}>
                     {[person.guarantorName, person.guarantorPhone].filter(Boolean).join(", ") || "—"}
+                  </td>
+                  <td data-label="Loan" className={numberCellClasses}>
+                    {person.loanKobo > 0 ? formatKobo(person.loanKobo) : "—"}
                   </td>
                   <td data-label="Salary" className={numberCellClasses}>{formatKobo(person.salaryKobo)}</td>
                 </LinkedRow>
