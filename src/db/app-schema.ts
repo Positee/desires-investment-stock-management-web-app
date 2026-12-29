@@ -472,7 +472,8 @@ export const expenses = pgTable(
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     expenseDate: date("expense_date").notNull(),
     expenseType: expenseTypeEnum("expense_type").notNull(),
-    recipient: text("recipient").notNull(),
+    recipient: text("recipient"),
+    staffId: integer("staff_id").references(() => staffRecords.id),
     description: text("description"),
     quantity: numeric("quantity", { precision: 10, scale: EXPENSE_QUANTITY_DECIMALS, mode: "number" }).notNull(),
     rateKobo: kobo("rate_kobo"),
@@ -488,6 +489,8 @@ export const expenses = pgTable(
   },
   (table) => [
     index("expenses_expense_date_idx").on(table.expenseDate),
+    check("expenses_is_described", sql`${table.recipient} is not null or ${table.description} is not null`),
+    check("expenses_staff_only_on_loans", sql`${table.staffId} is null or ${table.expenseType} = 'loan'`),
     check("expenses_quantity_positive", sql`${table.quantity} > 0`),
     check("expenses_total_positive", sql`${table.totalKobo} > 0`),
     check("expenses_total_matches", sql`${table.totalKobo} = round(${table.quantity} * ${table.rateKobo})`),

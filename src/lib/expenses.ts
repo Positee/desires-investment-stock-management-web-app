@@ -1,4 +1,5 @@
 export const EXPENSE_TYPES = [
+  "farm_supplies",
   "fuel",
   "carriage",
   "repairs",
@@ -16,6 +17,7 @@ export const EXPENSE_TYPES = [
 export type ExpenseType = (typeof EXPENSE_TYPES)[number];
 
 export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
+  farm_supplies: "Farm supplies",
   fuel: "Fuel",
   carriage: "Carriage",
   repairs: "Repairs",
@@ -34,6 +36,8 @@ export const EXPENSE_RECIPIENT_MAX_LENGTH = 120;
 export const EXPENSE_DESCRIPTION_MAX_LENGTH = 500;
 export const MAX_EXPENSE_QUANTITY = 1_000_000;
 export const EXPENSE_QUANTITY_DECIMALS = 3;
+export const MAX_EXPENSE_LINES = 50;
+export const NOT_STAFF = "not_staff";
 
 const STAFF_PAY_TYPES: readonly ExpenseType[] = ["salary", "loan"];
 const QUANTITY_PATTERN = /^\d+(\.\d{1,3})?$/;
@@ -57,6 +61,10 @@ export function calculateExpenseTotal(quantity: number, rateKobo: number) {
 
 export function formatExpenseQuantity(quantity: number) {
   return quantity.toLocaleString("en-NG", { maximumFractionDigits: EXPENSE_QUANTITY_DECIMALS });
+}
+
+export function describeExpense({ recipient, description }: { recipient: string | null; description: string | null }) {
+  return [description, recipient].filter(Boolean).join(" · ");
 }
 
 export function formatExpenseReference(expenseId: number) {

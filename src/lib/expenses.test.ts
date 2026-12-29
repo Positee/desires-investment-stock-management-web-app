@@ -7,27 +7,73 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/db", () => ({ db: { transaction: mocks.transaction } }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => ({ id: "user-1", role: mocks.role }) }));
 
-import { createExpense, voidExpense } from "@/app/(app)/expenses/actions";
-import { calculateExpenseTotal, listExpenseTypes, parseExpenseQuantity } from "./expenses";
+import { createExpenses, voidExpense, type ExpensesInput } from "@/app/(app)/expenses/actions";
+import { calculateExpenseTotal, listExpenseTypes, NOT_STAFF, parseExpenseQuantity } from "./expenses";
 
-const fuel = {
-  idempotencyKey: "3f0f8a52-6c1e-4d0b-9a55-2f1f5f0a7c11",
-  expenseDate: "2026-12-24",
+type Line = ExpensesInput["lines"][number];
+type Row = Record<string, unknown>;
+
+const lineKey = (number: number) => `3f0f8a52-6c1e-4d0b-9a55-${String(number).padStart(12, "0")}`;
+
+const fuel: Line = {
+  idempotencyKey: lineKey(1),
   expenseType: "fuel",
-  recipient: "  Total Ikorodu ",
   description: "",
   quantity: "2.5",
   rate: "1,000.50",
+  borrower: "",
 };
 
-function setUpRows(rows: unknown[]) {
-  const writes: Record<string, unknown>[] = [];
-  const query = { onConflictDoNothing: () => query, where: () => query, returning: async () => rows };
-  const write = (values: Record<string, unknown>) => {
-    writes.push(values);
+const loan: Line = { ...fuel, expenseType: "loan", quantity: "1", rate: "20,000", borrower: "4" };
+
+const withLines = (...lines: Line[]): ExpensesInput => ({
+  expenseDate: "2026-12-24",
+  recipient: "  Total Ikorodu ",
+  lines,
+});
+
+const farmList = (items: [description: string, rate: string, quantity: string][]): ExpensesInput => ({
+  expenseDate: "2026-12-24",
+  recipient: "",
+  lines: items.map(([description, rate, quantity], index) => ({
+    ...fuel,
+    idempotencyKey: lineKey(index + 1),
+    expenseType: "farm_supplies",
+    description,
+    rate,
+    quantity,
+  })),
+});
+
+function setUpDatabase({ staff = [], voided = [], isRetry = false }: { staff?: Row[]; voided?: Row[]; isRetry?: boolean } = {}) {
+  const writes: unknown[] = [];
+  const rowsQuery = (rows: Row[]) => {
+    const query = {
+      from: () => query,
+      where: () => query,
+      orderBy: () => query,
+      for: async () => rows,
+      onConflictDoNothing: () => query,
+      returning: async () => rows,
+    };
     return query;
   };
-  const tx = { insert: () => ({ values: write }), update: () => ({ set: write }) };
+  const tx = {
+    select: () => rowsQuery(staff),
+    insert: () => ({
+      values: (values: Row | Row[]) => {
+        writes.push(values);
+        const saved = Array.isArray(values) && !isRetry ? values : [];
+        return rowsQuery(saved.map(({ idempotencyKey }, index) => ({ id: index + 7, idempotencyKey })));
+      },
+    }),
+    update: () => ({
+      set: (values: Row) => {
+        writes.push(values);
+        return rowsQuery(voided);
+      },
+    }),
+  };
   mocks.transaction.mockImplementation((run: (executor: typeof tx) => unknown) => run(tx));
   return writes;
 }
@@ -64,63 +110,136 @@ describe("expense quantities and totals", () => {
   });
 });
 
-describe("createExpense", () => {
+describe("createExpenses", () => {
   it("lets staff record an expense, with the total worked out on the server", async () => {
-    const writes = setUpRows([{ id: 7 }]);
+    const writes = setUpDatabase();
 
-    expect(await createExpense(fuel)).toEqual({ ok: true, data: null });
+    expect(await createExpenses(withLines(fuel))).toEqual({ ok: true, data: null });
     expect(writes).toMatchObject([
-      { recipient: "Total Ikorodu", description: null, quantity: 2.5, rateKobo: 100_050, totalKobo: 250_125 },
+      [{ recipient: "Total Ikorodu", description: null, quantity: 2.5, rateKobo: 100_050, totalKobo: 250_125 }],
       { action: "expense.created", entityId: "7", changes: { totalKobo: 250_125 } },
     ]);
   });
 
-  it("accepts a retry without recording or auditing it twice", async () => {
-    const writes = setUpRows([]);
+  it.each([
+    [
+      12_570_000,
+      farmList([
+        ["Gas 12kg", "19,200", "1"],
+        ["Dragon", "5,500", "4"],
+        ["DD force", "13,500", "2"],
+        ["Vinkokill (1 litre)", "22,000", "1"],
+        ["Egg offloader", "1,000", "1"],
+        ["D-oxygen", "7,500", "3"],
+        ["Wood shavings", "300", "40"],
+      ]),
+    ],
+    [
+      10_060_000,
+      farmList([
+        ["Viramix", "1,200", "10"],
+        ["Doxygen", "8,700", "7"],
+        ["Vitamino trace oral", "7,000", "3"],
+        ["Ascorbic acid", "4,500", "1"],
+        ["Egg offloader", "1,400", "1"],
+        ["Wipes", "800", "1"],
+      ]),
+    ],
+  ])("saves a farm list without a recipient, adding up to %i kobo", async (expectedKobo, input) => {
+    const writes = setUpDatabase();
 
-    expect(await createExpense(fuel)).toEqual({ ok: true, data: null });
-    expect(writes).toHaveLength(1);
+    expect(await createExpenses(input)).toMatchObject({ ok: true });
+    const [rows, ...audits] = writes as [{ recipient: null; totalKobo: number }[], ...unknown[]];
+    expect(rows.reduce((total, { totalKobo }) => total + totalKobo, 0)).toBe(expectedKobo);
+    expect(rows.every(({ recipient }) => recipient === null)).toBe(true);
+    expect(audits).toHaveLength(input.lines.length);
   });
 
   it.each(["salary", "loan"])("refuses a %s payment from staff", async (expenseType) => {
-    expect(await createExpense({ ...fuel, expenseType })).toMatchObject({
+    expect(await createExpenses(withLines(fuel, { ...loan, idempotencyKey: lineKey(2), expenseType }))).toMatchObject({
       ok: false,
-      fieldErrors: { expenseType: expect.stringContaining("Only a super admin") },
+      fieldErrors: { "lines.1.expenseType": expect.stringContaining("Only a super admin") },
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it("lets a super admin record a salary payment", async () => {
-    mocks.role = "super_admin";
-    setUpRows([{ id: 7 }]);
-
-    expect(await createExpense({ ...fuel, expenseType: "salary" })).toMatchObject({ ok: true });
+  it("refuses the same item sent twice in one list", async () => {
+    expect(await createExpenses(withLines(fuel, fuel))).toMatchObject({ ok: false });
+    expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["expenseDate", { expenseDate: "2999-01-01" }],
-    ["expenseType", { expenseType: "" }],
-    ["recipient", { recipient: " " }],
-    ["quantity", { quantity: "0" }],
-    ["rate", { rate: "0" }],
-    ["rate", { rate: "0.01", quantity: "0.1" }],
-    ["rate", { rate: "90,000,000,000,000", quantity: "1,000,000" }],
-  ])("points at the %s when it's wrong", async (field, change) => {
-    expect(await createExpense({ ...fuel, ...change })).toMatchObject({
-      ok: false,
-      fieldErrors: { [field]: expect.any(String) },
-    });
+    ["expenseDate", { ...withLines(fuel), expenseDate: "2999-01-01" }],
+    ["lines.0.description", { ...withLines(fuel), recipient: " " }],
+    ["lines.0.expenseType", withLines({ ...fuel, expenseType: "" })],
+    ["lines.0.quantity", withLines({ ...fuel, quantity: "0" })],
+    ["lines.0.rate", withLines({ ...fuel, rate: "0" })],
+    ["lines.0.rate", withLines({ ...fuel, rate: "0.01", quantity: "0.1" })],
+    ["lines.0.rate", withLines({ ...fuel, rate: "90,000,000,000,000", quantity: "1,000,000" })],
+    ["lines.0.borrower", withLines({ ...loan, borrower: "" })],
+  ])("points at %s when it's wrong", async (field, input) => {
+    expect(await createExpenses(input)).toMatchObject({ ok: false, fieldErrors: { [field]: expect.any(String) } });
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 });
 
+describe("staff loans", () => {
+  beforeEach(() => {
+    mocks.role = "super_admin";
+  });
+
+  it("adds every loan on the list to the staff record once, with one audit entry", async () => {
+    const writes = setUpDatabase({ staff: [{ id: 4, name: "Ada", loanKobo: 500_000 }] });
+
+    expect(await createExpenses(withLines(loan, { ...loan, idempotencyKey: lineKey(2), rate: "5,000" }))).toMatchObject({
+      ok: true,
+    });
+    expect(writes[0]).toMatchObject([
+      { recipient: "Ada", staffId: 4, totalKobo: 2_000_000 },
+      { recipient: "Ada", staffId: 4, totalKobo: 500_000 },
+    ]);
+    expect(writes.slice(3)).toMatchObject([
+      { loanKobo: 3_000_000 },
+      { action: "staff.updated", entityId: "4", changes: { loanKobo: { from: 500_000, to: 3_000_000 } } },
+    ]);
+  });
+
+  it("adds and audits nothing when a saved list is sent again", async () => {
+    const writes = setUpDatabase({ staff: [{ id: 4, name: "Ada", loanKobo: 2_500_000 }], isRetry: true });
+
+    expect(await createExpenses(withLines(loan))).toEqual({ ok: true, data: null });
+    expect(writes).toHaveLength(1);
+  });
+
+  it("leaves staff records alone for a salary or a loan to someone else", async () => {
+    const writes = setUpDatabase();
+
+    expect(
+      await createExpenses(
+        withLines({ ...loan, borrower: NOT_STAFF }, { ...loan, idempotencyKey: lineKey(2), expenseType: "salary" }),
+      ),
+    ).toMatchObject({ ok: true });
+    expect(writes[0]).toMatchObject([{ staffId: null }, { staffId: null }]);
+    expect(writes).toHaveLength(3);
+  });
+
+  it("saves nothing when the staff record is gone", async () => {
+    const writes = setUpDatabase();
+
+    expect(await createExpenses(withLines(loan))).toMatchObject({ ok: false });
+    expect(writes).toHaveLength(0);
+  });
+});
+
 describe("voidExpense", () => {
+  const voided = { recipient: "Total Ikorodu", description: null, totalKobo: 250_125, staffId: null };
+
   beforeEach(() => {
     mocks.role = "super_admin";
   });
 
   it("keeps the expense, marked as voided with who and why", async () => {
-    const writes = setUpRows([{ recipient: "Total Ikorodu", totalKobo: 250_125 }]);
+    const writes = setUpDatabase({ voided: [voided] });
 
     expect(await voidExpense(7, "Entered twice")).toEqual({ ok: true, data: null });
     expect(writes).toMatchObject([
@@ -129,8 +248,30 @@ describe("voidExpense", () => {
     ]);
   });
 
+  it("takes a staff loan off their record again", async () => {
+    const writes = setUpDatabase({
+      voided: [{ ...voided, staffId: 4 }],
+      staff: [{ name: "Ada", loanKobo: 300_000 }],
+    });
+
+    expect(await voidExpense(7, "Entered twice")).toMatchObject({ ok: true });
+    expect(writes.slice(2)).toMatchObject([
+      { loanKobo: 49_875 },
+      { action: "staff.updated", entityId: "4", changes: { loanKobo: { from: 300_000, to: 49_875 } } },
+    ]);
+  });
+
+  it("refuses when they already owe less than the loan", async () => {
+    setUpDatabase({ voided: [{ ...voided, staffId: 4 }], staff: [{ name: "Ada", loanKobo: 100_000 }] });
+
+    expect(await voidExpense(7, "Entered twice")).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Ada owes ₦1,000.00"),
+    });
+  });
+
   it("refuses an expense that was already voided", async () => {
-    const writes = setUpRows([]);
+    const writes = setUpDatabase();
 
     expect(await voidExpense(7, "Entered twice")).toMatchObject({ ok: false });
     expect(writes).toHaveLength(1);

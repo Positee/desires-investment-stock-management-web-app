@@ -27,6 +27,7 @@ export async function getExpensesPage({ from, to }: ReportRange, canSeeStaffPay:
     db
       .select({
         ...expenseColumns,
+        staffId: expenses.staffId,
         voidedAt: expenses.voidedAt,
         voidReason: expenses.voidReason,
         recordedBy: user.name,
@@ -55,12 +56,12 @@ export async function getExpensesReport({ from, to }: ReportRange) {
   return { rows, totalKobo: rows.reduce((total, row) => total + row.totalKobo, 0) };
 }
 
-export async function getRecipientSuggestions(canSeeStaff: boolean) {
-  const [supplierRows, staffRows] = await Promise.all([
+export async function getExpenseFormOptions(canSeeStaff: boolean) {
+  const [supplierRows, staff] = await Promise.all([
     db.select({ name: suppliers.name }).from(suppliers).where(isNull(suppliers.archivedAt)).orderBy(asc(suppliers.name)),
     canSeeStaff
-      ? db.select({ name: staffRecords.name }).from(staffRecords).orderBy(asc(staffRecords.name))
+      ? db.select({ id: staffRecords.id, name: staffRecords.name }).from(staffRecords).orderBy(asc(staffRecords.name))
       : [],
   ]);
-  return [...new Set([...staffRows, ...supplierRows].map(({ name }) => name))];
+  return { staff, recipients: [...new Set([...staff, ...supplierRows].map(({ name }) => name))] };
 }
