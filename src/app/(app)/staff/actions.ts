@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { staffRecords, user } from "@/db/schema";
 import { toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
+import { formatKobo } from "@/lib/money";
 import { ROLES } from "@/lib/permissions";
 import { getCurrentUser } from "@/lib/session";
 import { staffInput, type StaffInput } from "./staff-input";
@@ -12,7 +13,11 @@ import { staffInput, type StaffInput } from "./staff-input";
 const SUPER_ADMIN_ONLY_ERROR = "Only a super admin can manage staff records.";
 const MISSING_STAFF_ERROR = "This staff record no longer exists.";
 
-export async function saveStaffRecord(staffId: number | null, input: StaffInput): Promise<ActionResult<null>> {
+export async function saveStaffRecord(
+  staffId: number | null,
+  input: StaffInput,
+  expectedLoanKobo: number,
+): Promise<ActionResult<null>> {
   const currentUser = await getCurrentUser();
   if (currentUser.role !== ROLES.superAdmin) return { ok: false, error: SUPER_ADMIN_ONLY_ERROR };
   if (staffId !== null && (!Number.isSafeInteger(staffId) || staffId < 1)) {
@@ -23,8 +28,8 @@ export async function saveStaffRecord(staffId: number | null, input: StaffInput)
   if (!parsed.success) {
     return { ok: false, error: "Check the staff details.", fieldErrors: toFieldErrors(parsed.error) };
   }
-  const { salary, ...details } = parsed.data;
-  const next = { ...details, salaryKobo: salary };
+  const { salary, loan, ...details } = parsed.data;
+  const next = { ...details, salaryKobo: salary, loanKobo: loan };
 
   return db.transaction(async (tx) => {
     if (staffId === null) {
@@ -44,6 +49,12 @@ export async function saveStaffRecord(staffId: number | null, input: StaffInput)
 
     const [current] = await tx.select().from(staffRecords).where(eq(staffRecords.id, staffId)).for("update");
     if (!current) return { ok: false, error: MISSING_STAFF_ERROR };
+    if (current.loanKobo !== expectedLoanKobo) {
+      return {
+        ok: false,
+        error: `The loan changed to ${formatKobo(current.loanKobo)} while this was open. Refresh the page and make your changes again.`,
+      };
+    }
 
     const changes = Object.fromEntries(
       (Object.keys(next) as (keyof typeof next)[])

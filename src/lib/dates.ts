@@ -81,6 +81,12 @@ export function startOfWeek(isoDate: string) {
   return new Date(date.getTime() - daysSinceMonday * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
 }
 
+export function startOfQuarter(isoDate: string) {
+  const [year, month] = isoDate.split("-");
+  const firstMonth = Math.floor((Number(month) - 1) / 3) * 3 + 1;
+  return `${year}-${String(firstMonth).padStart(2, "0")}-01`;
+}
+
 export function businessDayStart(isoDate: string) {
   return new Date(`${isoDate}T00:00:00${BUSINESS_UTC_OFFSET}`);
 }

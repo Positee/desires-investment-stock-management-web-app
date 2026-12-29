@@ -99,7 +99,9 @@ export async function createStaffAccount(
           guarantorName: null,
           guarantorAddress: null,
           guarantorPhone: null,
+          department: null,
           salaryKobo: details.salary,
+          loanKobo: 0,
         };
         const [created] = await tx
           .insert(staffRecords)

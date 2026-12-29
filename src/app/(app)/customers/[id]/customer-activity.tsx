@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { DateRangeForm } from "@/components/date-range-form";
+import { PeriodNav } from "@/components/period-nav";
 import { formatIsoDate } from "@/lib/dates";
 import { formatKobo } from "@/lib/money";
-import { listQuickRanges, type ReportRange } from "@/lib/reports";
+import type { ReportRange } from "@/lib/reports";
 
 type CustomerActivityProps = {
   customerId: number;
@@ -20,8 +20,6 @@ type CustomerActivityProps = {
 
 export function CustomerActivity({ customerId, range, activity }: CustomerActivityProps) {
   const path = `/customers/${customerId}`;
-  const quickRanges = listQuickRanges();
-  const currentRange = quickRanges.find(({ from, to }) => from === range.from && to === range.to);
   const figures = [
     { label: "Total bought", value: formatKobo(activity.boughtKobo) },
     { label: "Paid on these sales", value: formatKobo(activity.paidKobo) },
@@ -50,20 +48,7 @@ export function CustomerActivity({ customerId, range, activity }: CustomerActivi
             Sales dated {formatIsoDate(range.from)} to {formatIsoDate(range.to)}
           </p>
         </div>
-        <nav aria-label="Period" className="flex flex-wrap rounded-3xl border border-brand-espresso/20 p-1">
-          {quickRanges.map(({ label, from, to }) => (
-            <Link
-              key={label}
-              href={`${path}?${new URLSearchParams({ from, to })}`}
-              replace
-              scroll={false}
-              aria-current={label === currentRange?.label ? "page" : undefined}
-              className="rounded-full px-4 py-2 text-sm font-medium text-brand-espresso focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange aria-[current=page]:bg-brand-orange aria-[current=page]:text-brand-black"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <PeriodNav path={path} range={range} />
       </div>
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-6">
         {figures.map((figure) => (
