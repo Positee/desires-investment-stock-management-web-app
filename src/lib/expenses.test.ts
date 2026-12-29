@@ -1,13 +1,16 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ role: "staff", transaction: vi.fn() }));
+const mocks = vi.hoisted(() => ({ role: "staff", transaction: vi.fn(), select: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
-vi.mock("@/db", () => ({ db: { transaction: mocks.transaction } }));
+vi.mock("@/db", () => ({ db: { transaction: mocks.transaction, select: mocks.select } }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => ({ id: "user-1", role: mocks.role }) }));
 
 import { createExpenses, voidExpense, type ExpensesInput } from "@/app/(app)/expenses/actions";
+import { getExpensesPage } from "@/app/(app)/expenses/queries";
 import { calculateExpenseTotal, listExpenseTypes, NOT_STAFF, parseExpenseQuantity } from "./expenses";
 
 type Line = ExpensesInput["lines"][number];
@@ -170,6 +173,8 @@ describe("createExpenses", () => {
 
   it.each([
     ["expenseDate", { ...withLines(fuel), expenseDate: "2999-01-01" }],
+    ["recipient", { ...withLines({ ...fuel, expenseType: "salary", description: "December" }), recipient: "" }],
+    ["recipient", { ...withLines({ ...loan, borrower: NOT_STAFF, description: "Advance" }), recipient: "" }],
     ["lines.0.description", { ...withLines(fuel), recipient: " " }],
     ["lines.0.expenseType", withLines({ ...fuel, expenseType: "" })],
     ["lines.0.quantity", withLines({ ...fuel, quantity: "0" })],
@@ -180,6 +185,43 @@ describe("createExpenses", () => {
   ])("points at %s when it's wrong", async (field, input) => {
     expect(await createExpenses(input)).toMatchObject({ ok: false, fieldErrors: { [field]: expect.any(String) } });
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("getExpensesPage", () => {
+  function setUpConditions() {
+    const conditions: SQL[] = [];
+    mocks.select.mockImplementation(() => {
+      const query = Object.assign(Promise.resolve([{ totalExpenses: 0, spentKobo: 0 }]), {
+        from: () => query,
+        innerJoin: () => query,
+        where: (condition: SQL) => {
+          conditions.push(condition);
+          return query;
+        },
+        orderBy: () => query,
+        limit: () => query,
+        offset: () => query,
+      });
+      return query;
+    });
+    return conditions;
+  }
+
+  it.each([
+    ["hides salary and loan payments from staff in the rows, the count and the total", false],
+    ["shows salary and loan payments to a super admin", true],
+  ])("%s", async (_name, canSeeStaffPay) => {
+    const conditions = setUpConditions();
+
+    await getExpensesPage({ from: "2026-12-01", to: "2026-12-31" }, canSeeStaffPay, 1);
+    expect(conditions).toHaveLength(3);
+    for (const condition of conditions) {
+      const { params } = new PgDialect().sqlToQuery(condition);
+      expect(params).toContain("fuel");
+      expect(params.includes("salary")).toBe(canSeeStaffPay);
+      expect(params.includes("loan")).toBe(canSeeStaffPay);
+    }
   });
 });
 

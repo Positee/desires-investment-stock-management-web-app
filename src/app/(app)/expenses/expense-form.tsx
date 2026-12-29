@@ -122,7 +122,7 @@ function ExpenseFormFields({
             value={recipient}
             onChange={(event) => setRecipient(event.target.value)}
             error={fieldErrors.recipient}
-            hint="Used for every item below. Pick a name from the list or type any name."
+            hint="Used for the items below. Pick a name from the list or type any name."
           />
           <datalist id="expense-recipient-names">
             {recipients.map((name) => (
@@ -177,7 +177,7 @@ function ExpenseFormFields({
                       error={errorFor("borrower")}
                       hint={
                         line.borrower && line.borrower !== NOT_STAFF
-                          ? "This is added to the loan on their staff record."
+                          ? "Saved under their name and added to the loan on their staff record."
                           : undefined
                       }
                     >
