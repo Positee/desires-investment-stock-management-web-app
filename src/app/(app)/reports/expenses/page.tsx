@@ -55,7 +55,7 @@ export default async function ExpensesReportPage({ searchParams }: PageProps<"/r
           <tr key={row.id} className={tableRowClasses}>
             <td className={`${primaryCellClasses} font-medium whitespace-nowrap`}>{formatExpenseReference(row.id)}</td>
             <td data-label="Date" className={`${cellClasses} whitespace-nowrap`}>{formatIsoDate(row.expenseDate)}</td>
-            <td data-label="Recipient" className={cellClasses}>{row.recipient}</td>
+            <td data-label="Recipient" className={cellClasses}>{row.recipient ?? "—"}</td>
             <td data-label="Type" className={cellClasses}>{EXPENSE_TYPE_LABELS[row.expenseType]}</td>
             <td data-label="Description" className={cellClasses}>{row.description ?? "—"}</td>
             <td data-label="Quantity" className={numberCellClasses}>{formatExpenseQuantity(row.quantity)}</td>

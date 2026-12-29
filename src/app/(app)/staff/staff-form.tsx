@@ -110,7 +110,7 @@ function StaffFormFields({
           label="Loan owed (optional)"
           defaultValue={initialValues.loan}
           error={fieldErrors.loan}
-          hint="What they still owe now. Update it when a loan is given or repaid."
+          hint="What they still owe now. Loans recorded in Expenses are added for you. Lower it here when they repay."
         />
         <PhoneField
           id="staff-phone"

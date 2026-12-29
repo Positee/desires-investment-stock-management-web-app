@@ -438,11 +438,11 @@ describe("expense entries", () => {
     const entry = parseAuditEntry({
       action: "expense.voided",
       entityId: "7",
-      changes: { recipient: "Ikorodu Security", totalKobo: 250_000, reason: "Entered twice" },
+      changes: { recipient: null, description: "Wood shavings", totalKobo: 250_000, reason: "Entered twice" },
     });
     const view = describeAuditEntry(entry, names);
 
-    expect(view.summary).toBe("₦2,500.00 to Ikorodu Security no longer counts");
+    expect(view.summary).toBe("Wood shavings · ₦2,500.00 no longer counts");
     expect(view.details).toEqual([{ label: "Reason", value: "Entered twice" }]);
   });
 });

@@ -125,7 +125,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                       <span className="block text-xs text-brand-brown">by {expense.recordedBy}</span>
                     </span>
                   </td>
-                  <td data-label="Recipient" className={cellClasses}>{expense.recipient}</td>
+                  <td data-label="Recipient" className={cellClasses}>{expense.recipient ?? "—"}</td>
                   <td data-label="Type" className={cellClasses}>{EXPENSE_TYPE_LABELS[expense.expenseType]}</td>
                   <td data-label="Description" className={cellClasses}>{expense.description ?? "—"}</td>
                   <td data-label="Quantity" className={numberCellClasses}>{formatExpenseQuantity(expense.quantity)}</td>

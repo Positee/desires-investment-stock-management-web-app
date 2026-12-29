@@ -1,5 +1,5 @@
 {
-  "id": "91a8b15b-cd3e-4cbf-b885-e071db00df9c",
+  "id": "c25d93ec-e480-4b40-82e4-955cb0f2a32c",
   "prevId": "ca1e95ab-ac89-4121-bfa7-9f89ec67d19f",
   "version": "7",
   "dialect": "postgresql",
@@ -910,7 +910,13 @@
           "name": "recipient",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "staff_id": {
+          "name": "staff_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "description": {
           "name": "description",
@@ -999,6 +1005,19 @@
         }
       },
       "foreignKeys": {
+        "expenses_staff_id_staff_records_id_fk": {
+          "name": "expenses_staff_id_staff_records_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "staff_records",
+          "columnsFrom": [
+            "staff_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "expenses_voided_by_id_user_id_fk": {
           "name": "expenses_voided_by_id_user_id_fk",
           "tableFrom": "expenses",
@@ -1038,6 +1057,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "expenses_is_described": {
+          "name": "expenses_is_described",
+          "value": "\"expenses\".\"recipient\" is not null or \"expenses\".\"description\" is not null"
+        },
+        "expenses_staff_only_on_loans": {
+          "name": "expenses_staff_only_on_loans",
+          "value": "\"expenses\".\"staff_id\" is null or \"expenses\".\"expense_type\" = 'loan'"
+        },
         "expenses_quantity_positive": {
           "name": "expenses_quantity_positive",
           "value": "\"expenses\".\"quantity\" > 0"
@@ -3115,6 +3142,7 @@
       "name": "expense_type",
       "schema": "public",
       "values": [
+        "farm_supplies",
         "fuel",
         "carriage",
         "repairs",

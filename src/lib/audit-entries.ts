@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CUSTOMER_TYPE_LABELS, CUSTOMER_TYPES, type CustomerType } from "./customers";
 import { formatIsoDate } from "./dates";
-import { EXPENSE_TYPE_LABELS, EXPENSE_TYPES, formatExpenseQuantity, formatExpenseReference } from "./expenses";
+import { describeExpense, EXPENSE_TYPE_LABELS, EXPENSE_TYPES, formatExpenseQuantity, formatExpenseReference } from "./expenses";
 import { formatBasisPoints, formatKobo } from "./money";
 import { formatPackageType, formatProductCode } from "./products";
 import { formatPurchaseReference } from "./purchases";
@@ -258,14 +258,19 @@ const staffDetails = {
 const expenseCreatedChanges = z.object({
   expenseDate: z.string(),
   expenseType: z.enum(EXPENSE_TYPES),
-  recipient: z.string(),
+  recipient: z.string().nullable(),
   description: z.string().nullable(),
   quantity: z.number(),
   rateKobo: kobo,
   totalKobo: kobo,
 });
 
-const expenseVoidedChanges = z.object({ recipient: z.string(), totalKobo: kobo, reason: z.string() });
+const expenseVoidedChanges = z.object({
+  recipient: z.string().nullable(),
+  description: z.string().nullable(),
+  totalKobo: kobo,
+  reason: z.string(),
+});
 
 const staffCreatedChanges = z.object(staffDetails);
 
@@ -946,10 +951,10 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
       return {
         activity: "Expense recorded",
         record: { label: formatExpenseReference(entry.entityId) },
-        summary: `${changes.recipient} · ${EXPENSE_TYPE_LABELS[changes.expenseType]} · ${formatKobo(changes.totalKobo)}`,
+        summary: `${describeExpense(changes)} · ${EXPENSE_TYPE_LABELS[changes.expenseType]} · ${formatKobo(changes.totalKobo)}`,
         details: [
           { label: "Date", value: formatIsoDate(changes.expenseDate) },
-          { label: "Recipient", value: changes.recipient },
+          { label: "Recipient", value: changes.recipient ?? NONE },
           { label: "Type", value: EXPENSE_TYPE_LABELS[changes.expenseType] },
           { label: "Description", value: changes.description ?? NONE },
           { label: "Quantity", value: formatExpenseQuantity(changes.quantity) },
@@ -965,7 +970,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
       return {
         activity: "Expense voided",
         record: { label: formatExpenseReference(entry.entityId) },
-        summary: `${formatKobo(changes.totalKobo)} to ${changes.recipient} no longer counts`,
+        summary: `${describeExpense(changes)} · ${formatKobo(changes.totalKobo)} no longer counts`,
         details: [{ label: "Reason", value: changes.reason }],
         lines: [],
       };
