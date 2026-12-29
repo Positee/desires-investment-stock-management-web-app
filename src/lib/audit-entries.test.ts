@@ -434,6 +434,25 @@ describe("expense entries", () => {
     expect(view.details).toContainEqual({ label: "Quantity", value: "2.5" });
   });
 
+  it("shows which staff record a loan went to", () => {
+    const entry = parseAuditEntry({
+      action: "expense.created",
+      entityId: "7",
+      changes: {
+        expenseDate: "2026-12-24",
+        expenseType: "loan",
+        recipient: "Ada",
+        staffId: 4,
+        description: null,
+        quantity: 1,
+        rateKobo: 100_000,
+        totalKobo: 100_000,
+      },
+    });
+
+    expect(describeAuditEntry(entry, names).details).toContainEqual({ label: "Loan added to", value: "STF-0004" });
+  });
+
   it("shows why an expense was voided", () => {
     const entry = parseAuditEntry({
       action: "expense.voided",

@@ -259,6 +259,7 @@ const expenseCreatedChanges = z.object({
   expenseDate: z.string(),
   expenseType: z.enum(EXPENSE_TYPES),
   recipient: z.string().nullable(),
+  staffId: z.number().nullish(),
   description: z.string().nullable(),
   quantity: z.number(),
   rateKobo: kobo,
@@ -955,6 +956,7 @@ export function describeAuditEntry(entry: ParsedAuditEntry, names: AuditNames): 
         details: [
           { label: "Date", value: formatIsoDate(changes.expenseDate) },
           { label: "Recipient", value: changes.recipient ?? NONE },
+          ...(changes.staffId ? [{ label: "Loan added to", value: formatStaffCode(changes.staffId) }] : []),
           { label: "Type", value: EXPENSE_TYPE_LABELS[changes.expenseType] },
           { label: "Description", value: changes.description ?? NONE },
           { label: "Quantity", value: formatExpenseQuantity(changes.quantity) },

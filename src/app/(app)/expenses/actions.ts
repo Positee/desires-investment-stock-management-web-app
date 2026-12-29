@@ -73,6 +73,12 @@ const expensesInput = z
       .refine((lines) => new Set(lines.map(({ idempotencyKey }) => idempotencyKey)).size === lines.length),
   })
   .superRefine(({ recipient, lines }, context) => {
+    const needsName = lines.some(
+      ({ expenseType, staffId }) => expenseType === "salary" || (expenseType === "loan" && !staffId),
+    );
+    if (!recipient && needsName) {
+      context.addIssue({ code: "custom", path: ["recipient"], message: "Enter who the salary or loan was paid to." });
+    }
     lines.forEach((line, index) => {
       if (recipient || line.description || line.staffId) return;
       context.addIssue({
